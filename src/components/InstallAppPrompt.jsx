@@ -1,52 +1,37 @@
 import React, { useState, useEffect } from 'react';
-import { Download, Share, PlusSquare, X } from 'lucide-react';
-
-const DISMISS_KEY = 'ukart_install_prompt_dismissed_at';
-const DISMISS_DAYS = 7;
+import { Download, Share, PlusSquare, MoreVertical, X } from 'lucide-react';
 
 export default function InstallAppPrompt() {
   const [deferredPrompt, setDeferredPrompt] = useState(null);
-  const [showIosGuide, setShowIosGuide] = useState(false);
+  const [platform, setPlatform] = useState('other');
   const [visible, setVisible] = useState(false);
 
   useEffect(() => {
-    // 1. Hide if already installed as standalone app
+    // Hide completely once opened from the installed Home Screen app
     const isStandalone =
       window.matchMedia('(display-mode: standalone)').matches ||
       window.navigator.standalone === true;
     if (isStandalone) return;
 
-    // 2. Hide if dismissed within the last 7 days
-    try {
-      const dismissedAt = Number(localStorage.getItem(DISMISS_KEY) || 0);
-      if (dismissedAt && Date.now() - dismissedAt < DISMISS_DAYS * 86400000) {
-        return;
-      }
-    } catch {}
-
-    // 3. Only show on mobile/tablet screens
     const ua = window.navigator.userAgent || '';
     const isIos = /iPad|iPhone|iPod/.test(ua) && !window.MSStream;
     const isAndroid = /Android/i.test(ua);
-    if (!isIos && !isAndroid) return;
 
-    // Android / Chrome native install event
+    if (!isIos && !isAndroid) return;
+    setPlatform(isIos ? 'ios' : 'android');
+
+    // Capture native Android Chrome install prompt if available
     const handleBeforeInstall = (e) => {
       e.preventDefault();
       setDeferredPrompt(e);
       setVisible(true);
     };
-
     window.addEventListener('beforeinstallprompt', handleBeforeInstall);
 
-    // iOS Safari fallback banner after 2.5 seconds
-    let iosTimer;
-    if (isIos) {
-      iosTimer = setTimeout(() => {
-        setShowIosGuide(true);
-        setVisible(true);
-      }, 2500);
-    }
+    // Show automatically after 1.5s even on iOS Safari or browsers without native prompt
+    const timer = setTimeout(() => {
+      setVisible(true);
+    }, 1500);
 
     const handleInstalled = () => {
       setVisible(false);
@@ -57,7 +42,7 @@ export default function InstallAppPrompt() {
     return () => {
       window.removeEventListener('beforeinstallprompt', handleBeforeInstall);
       window.removeEventListener('appinstalled', handleInstalled);
-      if (iosTimer) clearTimeout(iosTimer);
+      clearTimeout(timer);
     };
   }, []);
 
@@ -69,13 +54,6 @@ export default function InstallAppPrompt() {
       setVisible(false);
     }
     setDeferredPrompt(null);
-  };
-
-  const handleDismiss = () => {
-    setVisible(false);
-    try {
-      localStorage.setItem(DISMISS_KEY, String(Date.now()));
-    } catch {}
   };
 
   if (!visible) return null;
@@ -96,12 +74,12 @@ export default function InstallAppPrompt() {
                 Install the Ukart App
               </p>
               <p className="text-[11px] text-muted-foreground mt-0.5">
-                Faster checkout, live rider tracking &amp; instant order alerts.
+                Get 30-min Ajah &amp; Island delivery with one tap from your home screen.
               </p>
             </div>
             <button
               type="button"
-              onClick={handleDismiss}
+              onClick={() => setVisible(false)}
               aria-label="Close install banner"
               className="p-1 -mr-1 -mt-1 text-muted-foreground hover:text-foreground"
             >
@@ -109,7 +87,15 @@ export default function InstallAppPrompt() {
             </button>
           </div>
 
-          {showIosGuide ? (
+          {deferredPrompt ? (
+            <button
+              type="button"
+              onClick={handleInstallClick}
+              className="mt-2.5 w-full py-2.5 px-3 rounded-xl bg-[#2E7D32] text-white text-xs font-bold flex items-center justify-center gap-1.5 active:scale-[0.98] transition-transform"
+            >
+              <Download className="w-3.5 h-3.5" /> Install Ukart App
+            </button>
+          ) : platform === 'ios' ? (
             <div className="mt-2.5 bg-secondary/70 rounded-xl px-2.5 py-2 text-[11px] text-foreground flex items-center flex-wrap gap-1.5">
               <span>Tap</span>
               <span className="inline-flex items-center gap-0.5 font-bold text-[#2E7D32]">
@@ -121,13 +107,16 @@ export default function InstallAppPrompt() {
               </span>
             </div>
           ) : (
-            <button
-              type="button"
-              onClick={handleInstallClick}
-              className="mt-2.5 w-full py-2 px-3 rounded-xl bg-[#2E7D32] text-white text-xs font-bold flex items-center justify-center gap-1.5 active:scale-[0.98] transition-transform"
-            >
-              <Download className="w-3.5 h-3.5" /> Install App
-            </button>
+            <div className="mt-2.5 bg-secondary/70 rounded-xl px-2.5 py-2 text-[11px] text-foreground flex items-center flex-wrap gap-1.5">
+              <span>Tap</span>
+              <span className="inline-flex items-center gap-0.5 font-bold text-[#2E7D32]">
+                <MoreVertical className="w-3.5 h-3.5" /> Menu (⋮)
+              </span>
+              <span>then</span>
+              <span className="inline-flex items-center gap-0.5 font-bold text-[#2E7D32]">
+                <Download className="w-3.5 h-3.5" /> Add to Home screen
+              </span>
+            </div>
           )}
         </div>
       </div>
