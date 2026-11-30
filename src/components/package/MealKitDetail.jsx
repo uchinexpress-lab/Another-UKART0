@@ -54,6 +54,9 @@ export default function MealKitDetail({ pkg }) {
   const [selectedSize, setSelectedSize] = useState(null);
   const [selectedAddons, setSelectedAddons] = useState({});
   const [selectedOptional, setSelectedOptional] = useState({});
+  const [activeOptionalTag, setActiveOptionalTag] = useState(null);
+const [matchingProducts, setMatchingProducts] = useState([]);
+const [loadingMatches, setLoadingMatches] = useState(false);
 
   const selections = getSelections(pkg.id);
   const wished = isWishlisted(pkg.id);
@@ -82,6 +85,29 @@ export default function MealKitDetail({ pkg }) {
   };
 
   const toggleOptional = (index) => {
+    const openOptionalSearch = async (label) => {
+  const term = String(label || '').trim();
+  if (!term) return;
+  setActiveOptionalTag(term);
+  setLoadingMatches(true);
+  try {
+    const res = await base44.entities.Product.list();
+    const all = Array.isArray(res) ? res : res?.items || [];
+    const q = term.toLowerCase();
+    const filtered = all.filter(
+      (p) =>
+        p.active !== false &&
+        ((p.name || '').toLowerCase().includes(q) ||
+          (p.category || '').toLowerCase().includes(q) ||
+          (p.tags || '').toLowerCase().includes(q))
+    );
+    setMatchingProducts(filtered);
+  } catch {
+    setMatchingProducts([]);
+  } finally {
+    setLoadingMatches(false);
+  }
+};
     setSelectedOptional((prev) => ({ ...prev, [index]: !prev[index] }));
   };
 
@@ -324,63 +350,129 @@ export default function MealKitDetail({ pkg }) {
         }
       />
 
-      {/* Sleek Interactive Optional Items */}
-      {optionalItems.length > 0 && (
+           {/* Compact Optional Add-on Chips */}
+      {optionalItems.filter((it) => it?.name?.trim()).length > 0 && (
         <div className="px-3 mt-5">
           <h2 className="text-base font-bold text-gray-900 mb-1">Optional Add-ons</h2>
-          <p className="text-xs text-gray-400 mb-3">
-            Tap to include extras with this meal kit
+          <p className="text-xs text-gray-400 mb-2.5">
+            Tap an item below to browse available options
           </p>
-          <div className="space-y-2">
-            {optionalItems.map((item, idx) => {
-              const isSelected = !!selectedOptional[idx];
-              const price = Number(item.price) || 0;
-              return (
+          <div className="flex flex-wrap gap-2">
+            {optionalItems
+              .filter((it) => it?.name?.trim())
+              .map((item, idx) => (
                 <button
                   key={idx}
                   type="button"
-                  onClick={() => toggleOptional(idx)}
-                  className={`w-full flex items-center justify-between gap-3 p-3 rounded-2xl border text-left transition-all active:scale-[0.99] ${
-                    isSelected
-                      ? 'bg-[#E8F5E9]/60 border-[#2E7D32]'
-                      : 'bg-white border-gray-100 hover:border-gray-200'
-                  }`}
+                  onClick={() => openOptionalSearch(item.name)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white border border-gray-200 hover:border-[#2E7D32] hover:bg-[#E8F5E9]/50 text-xs font-semibold text-gray-800 shadow-2xs active:scale-95 transition-all"
                 >
-                  <div className="flex items-center gap-3 min-w-0">
-                    {item.image ? (
-                      <img
-                        src={item.image}
-                        alt={item.name}
-                        className="w-11 h-11 rounded-xl object-cover bg-gray-100 shrink-0"
-                      />
-                    ) : (
-                      <div
-                        className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
-                          isSelected
-                            ? 'bg-[#2E7D32] text-white'
-                            : 'bg-[#E8F5E9] text-[#2E7D32]'
-                        }`}
-                      >
-                        {isSelected ? (
-                          <Check className="w-4 h-4" strokeWidth={2.8} />
-                        ) : (
-                          <Plus className="w-4 h-4" strokeWidth={2.5} />
-                        )}
-                      </div>
-                    )}
+                  <Plus className="w-3.5 h-3.5 text-[#2E7D32]" strokeWidth={2.5} />
+                  <span className="capitalize">{item.name}</span>
+                </button>
+              ))}
+          </div>
+        </div>
+      )}
 
-                    <div className="min-w-0">
-                      <p className="text-sm font-semibold text-gray-900 truncate">
-                        {item.name}
-                      </p>
-                      <p className="text-xs font-bold text-[#2E7D32] mt-0.5">
-                        {price > 0 ? `+₦${price.toLocaleString()}` : 'Free'}
-                        {item.unit ? (
-                          <span className="font-normal text-gray-400"> · {item.unit}</span>
-                        ) : null}
-                      </p>
+      {/* Matching Store Products Modal */}
+      {activeOptionalTag && (
+        <div
+          className="fixed inset-0 z-50 bg-black/40 flex items-end justify-center"
+          onClick={() => setActiveOptionalTag(null)}
+        >
+          <div
+            className="bg-white w-full max-w-md rounded-t-3xl p-4 pb-8 max-h-[75vh] flex flex-col"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between pb-3 border-b border-gray-100">
+              <div>
+                <h3 className="text-base font-bold text-gray-900 capitalize">
+                  {activeOptionalTag} options
+                </h3>
+                <p className="text-xs text-gray-400">
+                  Add any item to go with your {pkg.name}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setActiveOptionalTag(null)}
+                className="text-xs font-bold text-gray-500 px-2.5 py-1 rounded-lg bg-gray-100"
+              >
+                Close
+              </button>
+            </div>
+
+            <div className="overflow-y-auto mt-3 space-y-2.5">
+              {loadingMatches ? (
+                <p className="text-xs text-gray-400 text-center py-8">
+                  Finding {activeOptionalTag} items...
+                </p>
+              ) : matchingProducts.length === 0 ? (
+                <div className="text-center py-8 space-y-2">
+                  <p className="text-xs text-gray-500">
+                    No products found matching &ldquo;{activeOptionalTag}&rdquo;.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const q = activeOptionalTag;
+                      setActiveOptionalTag(null);
+                      navigate(`/search?q=${encodeURIComponent(q)}`);
+                    }}
+                    className="text-xs font-bold text-[#2E7D32] underline"
+                  >
+                    Search full store
+                  </button>
+                </div>
+              ) : (
+                matchingProducts.map((prod) => (
+                  <div
+                    key={prod.id}
+                    className="flex items-center justify-between gap-3 p-2.5 rounded-2xl border border-gray-100 bg-gray-50/50"
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      {prod.image && (
+                        <img
+                          src={prod.image}
+                          alt={prod.name}
+                          className="w-11 h-11 rounded-xl object-cover bg-white shrink-0"
+                        />
+                      )}
+                      <div className="min-w-0">
+                        <p className="text-xs font-bold text-gray-900 truncate">
+                          {prod.name}
+                        </p>
+                        <p className="text-xs font-bold text-[#2E7D32] mt-0.5">
+                          ₦{(prod.price || 0).toLocaleString()}
+                          {prod.unit ? (
+                            <span className="font-normal text-gray-400"> · {prod.unit}</span>
+                          ) : null}
+                        </p>
+                      </div>
                     </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        addItem({
+                          id: prod.id,
+                          name: prod.name,
+                          price: prod.price || 0,
+                          image: prod.image,
+                          unit: prod.unit || '1 item',
+                        });
+                      }}
+                      className="px-3 py-1.5 rounded-xl bg-[#2E7D32] text-white text-xs font-bold shrink-0 active:scale-95 transition-transform"
+                    >
+                      + Add
+                    </button>
                   </div>
+                ))
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
                   <span
                     className={`px-3 py-1.5 rounded-xl text-xs font-bold shrink-0 ${
