@@ -468,7 +468,5 @@ export default function AdminOrders() {
         onAssigned={loadOrders}
       />
     </div>);
-
 }
-
 // Close bracket for OrderCard — the AssignRiderSheet is rendered by the parent.
