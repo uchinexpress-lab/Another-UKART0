@@ -49,14 +49,15 @@ export default function MealKitDetail({ pkg }) {
   const { addItem } = useCart();
   const { toggleItem, isWishlisted } = useWishlist();
   const { getSelections, removeSelection, clearSelections } = useMealKit();
+
   const [selectedProteins, setSelectedProteins] = useState({});
   const [optCategories, setOptCategories] = useState([]);
   const [selectedSize, setSelectedSize] = useState(null);
   const [selectedAddons, setSelectedAddons] = useState({});
   const [selectedOptional, setSelectedOptional] = useState({});
   const [activeOptionalTag, setActiveOptionalTag] = useState(null);
-const [matchingProducts, setMatchingProducts] = useState([]);
-const [loadingMatches, setLoadingMatches] = useState(false);
+  const [matchingProducts, setMatchingProducts] = useState([]);
+  const [loadingMatches, setLoadingMatches] = useState(false);
 
   const selections = getSelections(pkg.id);
   const wished = isWishlisted(pkg.id);
@@ -72,43 +73,57 @@ const [loadingMatches, setLoadingMatches] = useState(false);
       setOptCategories([]);
       return;
     }
+
     base44.entities.Category.list().then((cats) => {
       const filtered = (pkg.optional_categories || [])
         .map((id) => cats.find((c) => c.id === id))
         .filter(Boolean);
+
       setOptCategories(filtered);
     });
   }, [pkg]);
 
   const toggleProtein = (name) => {
-    setSelectedProteins((prev) => ({ ...prev, [name]: !prev[name] }));
+    setSelectedProteins((prev) => ({
+      ...prev,
+      [name]: !prev[name],
+    }));
+  };
+
+  // Search the store for products matching an optional add-on.
+  const openOptionalSearch = async (label) => {
+    const term = String(label || '').trim();
+    if (!term) return;
+
+    setActiveOptionalTag(term);
+    setLoadingMatches(true);
+
+    try {
+      const res = await base44.entities.Product.list();
+      const all = Array.isArray(res) ? res : res?.items || [];
+      const q = term.toLowerCase();
+
+      const filtered = all.filter(
+        (p) =>
+          p.active !== false &&
+          ((p.name || '').toLowerCase().includes(q) ||
+            (p.category || '').toLowerCase().includes(q) ||
+            (p.tags || '').toLowerCase().includes(q))
+      );
+
+      setMatchingProducts(filtered);
+    } catch {
+      setMatchingProducts([]);
+    } finally {
+      setLoadingMatches(false);
+    }
   };
 
   const toggleOptional = (index) => {
-    const openOptionalSearch = async (label) => {
-  const term = String(label || '').trim();
-  if (!term) return;
-  setActiveOptionalTag(term);
-  setLoadingMatches(true);
-  try {
-    const res = await base44.entities.Product.list();
-    const all = Array.isArray(res) ? res : res?.items || [];
-    const q = term.toLowerCase();
-    const filtered = all.filter(
-      (p) =>
-        p.active !== false &&
-        ((p.name || '').toLowerCase().includes(q) ||
-          (p.category || '').toLowerCase().includes(q) ||
-          (p.tags || '').toLowerCase().includes(q))
-    );
-    setMatchingProducts(filtered);
-  } catch {
-    setMatchingProducts([]);
-  } finally {
-    setLoadingMatches(false);
-  }
-};
-    setSelectedOptional((prev) => ({ ...prev, [index]: !prev[index] }));
+    setSelectedOptional((prev) => ({
+      ...prev,
+      [index]: !prev[index],
+    }));
   };
 
   const proteinsTotal = proteins
@@ -120,11 +135,16 @@ const [loadingMatches, setLoadingMatches] = useState(false);
     0
   );
 
-  const chosenSize = selectedSize != null ? (pkg.sizes || [])[selectedSize] : null;
+  const chosenSize =
+    selectedSize != null ? (pkg.sizes || [])[selectedSize] : null;
+
   const kitAddons = pkg.addons || [];
+
   const addOnsTotal = kitAddons.reduce(
     (sum, addon, index) =>
-      selectedAddons[index] && addon.active !== false && addon.available !== false
+      selectedAddons[index] &&
+      addon.active !== false &&
+      addon.available !== false
         ? sum + (addon.price || 0)
         : sum,
     0
@@ -136,20 +156,32 @@ const [loadingMatches, setLoadingMatches] = useState(false);
     0
   );
 
-  const basePrice = (chosenSize?.price ?? pkg.total_price) || pkg.starting_price || 0;
-  const extrasTotal = proteinsTotal + categoryAddOnsTotal + addOnsTotal + optionalTotal;
+  const basePrice =
+    (chosenSize?.price ?? pkg.total_price) || pkg.starting_price || 0;
+
+  const extrasTotal =
+    proteinsTotal + categoryAddOnsTotal + addOnsTotal + optionalTotal;
+
   const total = basePrice + extrasTotal;
   const servesLabel = chosenSize?.serves || pkg.serves || 'Serves 4–6';
   const prepTime = pkg.prep_time || pkg.delivery_time || '25–40 mins';
 
   const handleAddToCart = () => {
     if (!kitAvailable) return;
+
     const chosenProteins = proteins
       .filter((p) => p.available !== false && selectedProteins[p.name])
       .map((p) => p.name);
+
     const chosenAddons = kitAddons
-      .filter((a, index) => selectedAddons[index] && a.active !== false && a.available !== false)
+      .filter(
+        (a, index) =>
+          selectedAddons[index] &&
+          a.active !== false &&
+          a.available !== false
+      )
       .map((a) => a.name);
+
     const chosenOptional = optionalItems
       .filter((_, index) => selectedOptional[index])
       .map((item) => item.name);
@@ -157,7 +189,8 @@ const [loadingMatches, setLoadingMatches] = useState(false);
     const addOnDetails = [
       ...chosenProteins,
       ...selections.map(
-        (s) => `${s.name} (${s.quantity}${s.unit ? ' ' + s.unit : ''})`
+        (s) =>
+          `${s.name} (${s.quantity}${s.unit ? ' ' + s.unit : ''})`
       ),
       ...chosenAddons,
       ...chosenOptional,
@@ -168,16 +201,28 @@ const [loadingMatches, setLoadingMatches] = useState(false);
       package_id: pkg.id,
       size_label: chosenSize?.label || '',
       addon_ids: kitAddons
-        .filter((a, index) => selectedAddons[index] && a.active !== false && a.available !== false)
+        .filter(
+          (a, index) =>
+            selectedAddons[index] &&
+            a.active !== false &&
+            a.available !== false
+        )
         .map((a) => a.id)
         .filter(Boolean),
       protein_names: chosenProteins,
-      selections: selections.map((s) => ({ product_id: s.id, quantity: s.quantity })),
-      name: chosenSize ? `${pkg.name} — ${chosenSize.label}` : pkg.name,
+      selections: selections.map((s) => ({
+        product_id: s.id,
+        quantity: s.quantity,
+      })),
+      name: chosenSize
+        ? `${pkg.name} — ${chosenSize.label}`
+        : pkg.name,
       price: total,
       image: pkg.image,
       unit: chosenSize?.serves || pkg.serves || 'Meal Kit',
-      details: addOnDetails.length ? `Add-ons: ${addOnDetails.join(', ')}` : '',
+      details: addOnDetails.length
+        ? `Add-ons: ${addOnDetails.join(', ')}`
+        : '',
     });
 
     clearSelections(pkg.id);
@@ -200,8 +245,10 @@ const [loadingMatches, setLoadingMatches] = useState(false);
         ) : (
           <div className="w-full h-full bg-[#E8F5E9]" />
         )}
+
         <div className="absolute inset-0 bg-gradient-to-b from-white/70 via-[#E8F5E9]/40 to-white/75 pointer-events-none" />
         <div className="absolute inset-0 bg-[#2E7D32]/[0.08] pointer-events-none" />
+
         <button
           onClick={() =>
             toggleItem({
@@ -217,7 +264,9 @@ const [loadingMatches, setLoadingMatches] = useState(false);
         >
           <Heart
             className={`w-5 h-5 ${
-              wished ? 'fill-[#2E7D32] text-[#2E7D32]' : 'text-gray-400'
+              wished
+                ? 'fill-[#2E7D32] text-[#2E7D32]'
+                : 'text-gray-400'
             }`}
           />
         </button>
@@ -229,10 +278,12 @@ const [loadingMatches, setLoadingMatches] = useState(false);
             <span
               className={`w-2.5 h-2.5 rounded-full ${stockCfg.dot} shrink-0`}
             />
+
             <div>
               <div className="text-white font-bold text-sm tracking-wide leading-tight">
                 {stockCfg.label}
               </div>
+
               <div className="text-white/85 text-xs leading-tight mt-0.5">
                 {stockCfg.sublabel}
               </div>
@@ -248,12 +299,17 @@ const [loadingMatches, setLoadingMatches] = useState(false);
             {pkg.badge}
           </span>
         )}
-        <h1 className="text-xl font-bold text-gray-900 leading-tight">{pkg.name}</h1>
+
+        <h1 className="text-xl font-bold text-gray-900 leading-tight">
+          {pkg.name}
+        </h1>
+
         {pkg.description && (
           <p className="text-sm text-gray-500 leading-relaxed mt-1.5">
             {pkg.description}
           </p>
         )}
+
         {pkg.description_long && (
           <p className="text-sm text-gray-500 leading-relaxed mt-2 whitespace-pre-line">
             {pkg.description_long}
@@ -265,14 +321,18 @@ const [loadingMatches, setLoadingMatches] = useState(false);
             <Users className="w-3.5 h-3.5 text-gray-400" />
             {servesLabel}
           </span>
+
           <span className="w-px h-3 bg-gray-200" />
+
           <span className="flex items-center gap-1.5 text-xs font-medium text-gray-600">
             <Clock className="w-3.5 h-3.5 text-gray-400" />
             {prepTime}
           </span>
+
           {pkg.delivery_time && (
             <>
               <span className="w-px h-3 bg-gray-200" />
+
               <span className="flex items-center gap-1.5 text-xs font-medium text-gray-600">
                 <ShoppingBag className="w-3.5 h-3.5 text-gray-400" />
                 {pkg.delivery_time}
@@ -286,10 +346,12 @@ const [loadingMatches, setLoadingMatches] = useState(false);
             <span className="text-[11px] text-gray-400 font-medium block leading-none mb-1">
               Base price
             </span>
+
             <span className="text-2xl font-bold text-[#2E7D32]">
               ₦{basePrice.toLocaleString()}
             </span>
           </div>
+
           {pkg.original_total && pkg.original_total > basePrice && (
             <span className="text-sm text-gray-400 line-through">
               ₦{pkg.original_total.toLocaleString()}
@@ -297,6 +359,7 @@ const [loadingMatches, setLoadingMatches] = useState(false);
           )}
         </div>
       </div>
+
       <MealKitSizes
         sizes={pkg.sizes}
         selectedIndex={selectedSize}
@@ -310,25 +373,36 @@ const [loadingMatches, setLoadingMatches] = useState(false);
         <div className="px-3 mt-5">
           <div className="flex items-center gap-2 mb-1">
             <ChefHat className="w-4 h-4 text-[#2E7D32]" />
-            <h2 className="text-base font-bold text-gray-900">Cooking Method</h2>
+            <h2 className="text-base font-bold text-gray-900">
+              Cooking Method
+            </h2>
           </div>
+
           <p className="text-xs text-gray-400 mb-3">
             Step-by-step preparation guide
           </p>
+
           <div className="bg-white rounded-2xl border border-gray-100 p-4 space-y-3.5">
             {cookingSteps.map((step, i) => {
               const instruction =
-                typeof step === 'string' ? step : step.instruction || step.text || '';
-              const duration = typeof step === 'object' ? step.duration : '';
+                typeof step === 'string'
+                  ? step
+                  : step.instruction || step.text || '';
+
+              const duration =
+                typeof step === 'object' ? step.duration : '';
+
               return (
                 <div key={i} className="flex items-start gap-3">
                   <span className="w-6 h-6 rounded-full bg-[#E8F5E9] text-[#2E7D32] text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">
                     {i + 1}
                   </span>
+
                   <div className="flex-1 min-w-0">
                     <p className="text-sm text-gray-700 leading-relaxed">
                       {instruction}
                     </p>
+
                     {duration && (
                       <span className="inline-flex items-center gap-1 mt-1 text-[11px] font-semibold text-[#2E7D32] bg-[#E8F5E9]/70 px-2 py-0.5 rounded-full">
                         <Clock className="w-3 h-3" /> {duration}
@@ -346,17 +420,24 @@ const [loadingMatches, setLoadingMatches] = useState(false);
         addons={pkg.addons}
         selected={selectedAddons}
         onToggle={(index) =>
-          setSelectedAddons((prev) => ({ ...prev, [index]: !prev[index] }))
+          setSelectedAddons((prev) => ({
+            ...prev,
+            [index]: !prev[index],
+          }))
         }
       />
 
-           {/* Compact Optional Add-on Chips */}
+      {/* Compact Optional Add-on Chips */}
       {optionalItems.filter((it) => it?.name?.trim()).length > 0 && (
         <div className="px-3 mt-5">
-          <h2 className="text-base font-bold text-gray-900 mb-1">Optional Add-ons</h2>
+          <h2 className="text-base font-bold text-gray-900 mb-1">
+            Optional Add-ons
+          </h2>
+
           <p className="text-xs text-gray-400 mb-2.5">
             Tap an item below to browse available options
           </p>
+
           <div className="flex flex-wrap gap-2">
             {optionalItems
               .filter((it) => it?.name?.trim())
@@ -367,7 +448,10 @@ const [loadingMatches, setLoadingMatches] = useState(false);
                   onClick={() => openOptionalSearch(item.name)}
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white border border-gray-200 hover:border-[#2E7D32] hover:bg-[#E8F5E9]/50 text-xs font-semibold text-gray-800 shadow-2xs active:scale-95 transition-all"
                 >
-                  <Plus className="w-3.5 h-3.5 text-[#2E7D32]" strokeWidth={2.5} />
+                  <Plus
+                    className="w-3.5 h-3.5 text-[#2E7D32]"
+                    strokeWidth={2.5}
+                  />
                   <span className="capitalize">{item.name}</span>
                 </button>
               ))}
@@ -390,10 +474,12 @@ const [loadingMatches, setLoadingMatches] = useState(false);
                 <h3 className="text-base font-bold text-gray-900 capitalize">
                   {activeOptionalTag} options
                 </h3>
+
                 <p className="text-xs text-gray-400">
                   Add any item to go with your {pkg.name}
                 </p>
               </div>
+
               <button
                 type="button"
                 onClick={() => setActiveOptionalTag(null)}
@@ -413,6 +499,7 @@ const [loadingMatches, setLoadingMatches] = useState(false);
                   <p className="text-xs text-gray-500">
                     No products found matching &ldquo;{activeOptionalTag}&rdquo;.
                   </p>
+
                   <button
                     type="button"
                     onClick={() => {
@@ -439,18 +526,23 @@ const [loadingMatches, setLoadingMatches] = useState(false);
                           className="w-11 h-11 rounded-xl object-cover bg-white shrink-0"
                         />
                       )}
+
                       <div className="min-w-0">
                         <p className="text-xs font-bold text-gray-900 truncate">
                           {prod.name}
                         </p>
+
                         <p className="text-xs font-bold text-[#2E7D32] mt-0.5">
                           ₦{(prod.price || 0).toLocaleString()}
                           {prod.unit ? (
-                            <span className="font-normal text-gray-400"> · {prod.unit}</span>
+                            <span className="font-normal text-gray-400">
+                              {' '}· {prod.unit}
+                            </span>
                           ) : null}
                         </p>
                       </div>
                     </div>
+
                     <button
                       type="button"
                       onClick={() => {
@@ -474,26 +566,17 @@ const [loadingMatches, setLoadingMatches] = useState(false);
         </div>
       )}
 
-                  <span
-                    className={`px-3 py-1.5 rounded-xl text-xs font-bold shrink-0 ${
-                      isSelected
-                        ? 'bg-[#2E7D32] text-white'
-                        : 'bg-gray-100 text-gray-700'
-                    }`}
-                  >
-                    {isSelected ? 'Added' : 'Add'}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      )}
       {/* Add Optional Items — protein cards */}
       {proteins.length > 0 && (
         <div className="px-3 mt-5">
-          <h2 className="text-base font-bold text-gray-900 mb-1">Add Optional Items</h2>
-          <p className="text-xs text-gray-400 mb-3">Choose your preferred proteins</p>
+          <h2 className="text-base font-bold text-gray-900 mb-1">
+            Add Optional Items
+          </h2>
+
+          <p className="text-xs text-gray-400 mb-3">
+            Choose your preferred proteins
+          </p>
+
           <div className="space-y-2.5">
             {proteins.map((protein) => (
               <ProteinOptionCard
@@ -510,19 +593,28 @@ const [loadingMatches, setLoadingMatches] = useState(false);
       {/* Browse more categories */}
       {optCategories.length > 0 && (
         <div className="px-3 mt-6">
-          <h2 className="text-base font-bold text-gray-900 mb-3">Browse More Items</h2>
+          <h2 className="text-base font-bold text-gray-900 mb-3">
+            Browse More Items
+          </h2>
+
           <div className="bg-white rounded-2xl border border-gray-100 divide-y divide-gray-50">
             {optCategories.map((cat) => {
-              const chosen = selections.find((s) => s.category_id === cat.id);
+              const chosen = selections.find(
+                (s) => s.category_id === cat.id
+              );
+
               return (
                 <button
                   key={cat.id}
-                  onClick={() => navigate(`/category/${cat.id}?kit=${pkg.id}`)}
+                  onClick={() =>
+                    navigate(`/category/${cat.id}?kit=${pkg.id}`)
+                  }
                   className="w-full flex items-center justify-between px-4 py-3.5 active:scale-[0.99] transition-transform"
                 >
                   <span className="text-sm font-semibold text-gray-900">
                     {cat.icon} {cat.name}
                   </span>
+
                   <span className="flex items-center gap-0.5 text-xs font-bold text-[#2E7D32]">
                     {chosen ? 'Add more' : 'Choose'}{' '}
                     <ChevronRight className="w-3.5 h-3.5" />
@@ -537,7 +629,10 @@ const [loadingMatches, setLoadingMatches] = useState(false);
       {/* Added to kit (from category browsing) */}
       {selections.length > 0 && (
         <div className="px-3 mt-5">
-          <h2 className="text-base font-bold text-gray-900 mb-3">Added to Kit</h2>
+          <h2 className="text-base font-bold text-gray-900 mb-3">
+            Added to Kit
+          </h2>
+
           <div className="space-y-2">
             {selections.map((sel) => (
               <div
@@ -545,18 +640,24 @@ const [loadingMatches, setLoadingMatches] = useState(false);
                 className="flex items-center gap-3 bg-white rounded-2xl border border-gray-100 p-3"
               >
                 <span className="w-6 h-6 rounded-full bg-[#2E7D32] flex items-center justify-center shrink-0">
-                  <Check className="w-3.5 h-3.5 text-white" strokeWidth={3} />
+                  <Check
+                    className="w-3.5 h-3.5 text-white"
+                    strokeWidth={3}
+                  />
                 </span>
+
                 <div className="flex-1 min-w-0">
                   <span className="text-sm font-semibold text-gray-900 block truncate">
                     {sel.name}
                   </span>
+
                   <span className="text-xs text-gray-500">
                     {sel.quantity}
                     {sel.unit ? ` ${sel.unit}` : ''} — ₦
                     {(sel.price * sel.quantity).toLocaleString()}
                   </span>
                 </div>
+
                 <button
                   onClick={() =>
                     navigate(`/category/${sel.category_id}?kit=${pkg.id}`)
@@ -565,6 +666,7 @@ const [loadingMatches, setLoadingMatches] = useState(false);
                 >
                   Change
                 </button>
+
                 <button
                   onClick={() => removeSelection(pkg.id, sel.id)}
                   className="text-xs font-semibold text-red-500 px-2 py-1"
@@ -584,11 +686,15 @@ const [loadingMatches, setLoadingMatches] = useState(false);
       >
         <div className="flex items-center gap-3 bg-white rounded-2xl border border-gray-100 shadow-lg px-3 py-2.5">
           <div className="min-w-0 pl-1">
-            <span className="text-[10px] text-gray-400 block leading-none mb-1">Total</span>
+            <span className="text-[10px] text-gray-400 block leading-none mb-1">
+              Total
+            </span>
+
             <span className="text-lg font-bold text-[#2E7D32] leading-none block">
               ₦{total.toLocaleString()}
             </span>
           </div>
+
           {kitAvailable ? (
             <button
               onClick={handleAddToCart}
@@ -602,6 +708,7 @@ const [loadingMatches, setLoadingMatches] = useState(false);
             </div>
           )}
         </div>
+
         {extrasTotal > 0 && (
           <p className="text-[10px] text-gray-500 text-center mt-1">
             ₦{basePrice.toLocaleString()} kit + ₦{extrasTotal.toLocaleString()} extras
