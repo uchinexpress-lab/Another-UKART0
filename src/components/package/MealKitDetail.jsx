@@ -5,6 +5,8 @@ import {
   Users,
   Clock,
   Check,
+  Plus,
+  ChefHat,
   ChevronRight,
   ShoppingBag,
 } from 'lucide-react';
@@ -17,7 +19,6 @@ import ProteinOptionCard from './ProteinOptionCard';
 import MealKitIngredients from './MealKitIngredients';
 import MealKitSizes from './MealKitSizes';
 import MealKitAddons from './MealKitAddons';
-import MealKitOptionalItems from './MealKitOptionalItems';
 
 const STOCK_CONFIG = {
   in_stock: {
@@ -48,20 +49,20 @@ export default function MealKitDetail({ pkg }) {
   const { addItem } = useCart();
   const { toggleItem, isWishlisted } = useWishlist();
   const { getSelections, removeSelection, clearSelections } = useMealKit();
-
   const [selectedProteins, setSelectedProteins] = useState({});
   const [optCategories, setOptCategories] = useState([]);
   const [selectedSize, setSelectedSize] = useState(null);
   const [selectedAddons, setSelectedAddons] = useState({});
+  const [selectedOptional, setSelectedOptional] = useState({});
 
   const selections = getSelections(pkg.id);
   const wished = isWishlisted(pkg.id);
-
   const kitStock = pkg.stock_status || 'in_stock';
   const stockCfg = STOCK_CONFIG[kitStock] || STOCK_CONFIG.in_stock;
   const kitAvailable = kitStock !== 'out_of_stock' && pkg.active !== false;
-
   const proteins = pkg.proteins || [];
+  const optionalItems = pkg.optional_items || [];
+  const cookingSteps = pkg.cooking_steps || [];
 
   useEffect(() => {
     if (!pkg.optional_categories?.length) {
@@ -78,6 +79,10 @@ export default function MealKitDetail({ pkg }) {
 
   const toggleProtein = (name) => {
     setSelectedProteins((prev) => ({ ...prev, [name]: !prev[name] }));
+  };
+
+  const toggleOptional = (index) => {
+    setSelectedOptional((prev) => ({ ...prev, [index]: !prev[index] }));
   };
 
   const proteinsTotal = proteins
@@ -99,9 +104,15 @@ export default function MealKitDetail({ pkg }) {
     0
   );
 
+  const optionalTotal = optionalItems.reduce(
+    (sum, item, index) =>
+      selectedOptional[index] ? sum + (Number(item.price) || 0) : sum,
+    0
+  );
+
   const basePrice = (chosenSize?.price ?? pkg.total_price) || pkg.starting_price || 0;
-  const total = basePrice + proteinsTotal + categoryAddOnsTotal + addOnsTotal;
-  const extrasTotal = proteinsTotal + categoryAddOnsTotal + addOnsTotal;
+  const extrasTotal = proteinsTotal + categoryAddOnsTotal + addOnsTotal + optionalTotal;
+  const total = basePrice + extrasTotal;
   const servesLabel = chosenSize?.serves || pkg.serves || 'Serves 4–6';
   const prepTime = pkg.prep_time || pkg.delivery_time || '25–40 mins';
 
@@ -113,13 +124,19 @@ export default function MealKitDetail({ pkg }) {
     const chosenAddons = kitAddons
       .filter((a, index) => selectedAddons[index] && a.active !== false && a.available !== false)
       .map((a) => a.name);
+    const chosenOptional = optionalItems
+      .filter((_, index) => selectedOptional[index])
+      .map((item) => item.name);
+
     const addOnDetails = [
       ...chosenProteins,
       ...selections.map(
         (s) => `${s.name} (${s.quantity}${s.unit ? ' ' + s.unit : ''})`
       ),
       ...chosenAddons,
+      ...chosenOptional,
     ];
+
     addItem({
       id: `mealkit-${pkg.id}${chosenSize ? `-${chosenSize.label}` : ''}`,
       package_id: pkg.id,
@@ -136,14 +153,16 @@ export default function MealKitDetail({ pkg }) {
       unit: chosenSize?.serves || pkg.serves || 'Meal Kit',
       details: addOnDetails.length ? `Add-ons: ${addOnDetails.join(', ')}` : '',
     });
+
     clearSelections(pkg.id);
     setSelectedAddons({});
+    setSelectedOptional({});
     navigate('/cart');
   };
 
   return (
     <div className="pb-48 bg-[#FAFAFA] min-h-screen">
-      {/* Hero — blurred background with availability ribbon across the middle */}
+      {/* Hero */}
       <div className="relative w-full h-56 overflow-hidden">
         {pkg.image ? (
           <Image
@@ -157,7 +176,6 @@ export default function MealKitDetail({ pkg }) {
         )}
         <div className="absolute inset-0 bg-gradient-to-b from-white/70 via-[#E8F5E9]/40 to-white/75 pointer-events-none" />
         <div className="absolute inset-0 bg-[#2E7D32]/[0.08] pointer-events-none" />
-
         <button
           onClick={() =>
             toggleItem({
@@ -178,7 +196,6 @@ export default function MealKitDetail({ pkg }) {
           />
         </button>
 
-        {/* Availability ribbon — centered across the middle of the hero */}
         <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[88%] z-10">
           <div
             className={`flex items-center gap-3 px-5 py-3.5 rounded-2xl ${stockCfg.banner} backdrop-blur-md shadow-lg`}
@@ -198,7 +215,7 @@ export default function MealKitDetail({ pkg }) {
         </div>
       </div>
 
-      {/* Info card — overlaps hero, is the focus */}
+      {/* Info card */}
       <div className="relative -mt-6 mx-3 bg-white rounded-3xl shadow-sm border border-gray-50 p-5">
         {pkg.badge && (
           <span className="inline-block bg-[#E8F5E9] text-[#2E7D32] text-[10px] font-bold px-2.5 py-1 rounded-full mb-2 tracking-wide">
@@ -217,7 +234,6 @@ export default function MealKitDetail({ pkg }) {
           </p>
         )}
 
-        {/* Serves & prep time */}
         <div className="flex items-center gap-3 mt-4 flex-wrap">
           <span className="flex items-center gap-1.5 text-xs font-medium text-gray-600">
             <Users className="w-3.5 h-3.5 text-gray-400" />
@@ -239,7 +255,6 @@ export default function MealKitDetail({ pkg }) {
           )}
         </div>
 
-        {/* Base price */}
         <div className="flex items-end justify-between mt-4 pt-4 border-t border-gray-50">
           <div>
             <span className="text-[11px] text-gray-400 font-medium block leading-none mb-1">
@@ -256,7 +271,6 @@ export default function MealKitDetail({ pkg }) {
           )}
         </div>
       </div>
-
       <MealKitSizes
         sizes={pkg.sizes}
         selectedIndex={selectedSize}
@@ -264,6 +278,43 @@ export default function MealKitDetail({ pkg }) {
       />
 
       <MealKitIngredients items={pkg.items} />
+
+      {/* Cooking Method */}
+      {cookingSteps.length > 0 && (
+        <div className="px-3 mt-5">
+          <div className="flex items-center gap-2 mb-1">
+            <ChefHat className="w-4 h-4 text-[#2E7D32]" />
+            <h2 className="text-base font-bold text-gray-900">Cooking Method</h2>
+          </div>
+          <p className="text-xs text-gray-400 mb-3">
+            Step-by-step preparation guide
+          </p>
+          <div className="bg-white rounded-2xl border border-gray-100 p-4 space-y-3.5">
+            {cookingSteps.map((step, i) => {
+              const instruction =
+                typeof step === 'string' ? step : step.instruction || step.text || '';
+              const duration = typeof step === 'object' ? step.duration : '';
+              return (
+                <div key={i} className="flex items-start gap-3">
+                  <span className="w-6 h-6 rounded-full bg-[#E8F5E9] text-[#2E7D32] text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">
+                    {i + 1}
+                  </span>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm text-gray-700 leading-relaxed">
+                      {instruction}
+                    </p>
+                    {duration && (
+                      <span className="inline-flex items-center gap-1 mt-1 text-[11px] font-semibold text-[#2E7D32] bg-[#E8F5E9]/70 px-2 py-0.5 rounded-full">
+                        <Clock className="w-3 h-3" /> {duration}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       <MealKitAddons
         addons={pkg.addons}
@@ -273,8 +324,79 @@ export default function MealKitDetail({ pkg }) {
         }
       />
 
-      <MealKitOptionalItems items={pkg.optional_items} />
+      {/* Sleek Interactive Optional Items */}
+      {optionalItems.length > 0 && (
+        <div className="px-3 mt-5">
+          <h2 className="text-base font-bold text-gray-900 mb-1">Optional Add-ons</h2>
+          <p className="text-xs text-gray-400 mb-3">
+            Tap to include extras with this meal kit
+          </p>
+          <div className="space-y-2">
+            {optionalItems.map((item, idx) => {
+              const isSelected = !!selectedOptional[idx];
+              const price = Number(item.price) || 0;
+              return (
+                <button
+                  key={idx}
+                  type="button"
+                  onClick={() => toggleOptional(idx)}
+                  className={`w-full flex items-center justify-between gap-3 p-3 rounded-2xl border text-left transition-all active:scale-[0.99] ${
+                    isSelected
+                      ? 'bg-[#E8F5E9]/60 border-[#2E7D32]'
+                      : 'bg-white border-gray-100 hover:border-gray-200'
+                  }`}
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    {item.image ? (
+                      <img
+                        src={item.image}
+                        alt={item.name}
+                        className="w-11 h-11 rounded-xl object-cover bg-gray-100 shrink-0"
+                      />
+                    ) : (
+                      <div
+                        className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
+                          isSelected
+                            ? 'bg-[#2E7D32] text-white'
+                            : 'bg-[#E8F5E9] text-[#2E7D32]'
+                        }`}
+                      >
+                        {isSelected ? (
+                          <Check className="w-4 h-4" strokeWidth={2.8} />
+                        ) : (
+                          <Plus className="w-4 h-4" strokeWidth={2.5} />
+                        )}
+                      </div>
+                    )}
 
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-gray-900 truncate">
+                        {item.name}
+                      </p>
+                      <p className="text-xs font-bold text-[#2E7D32] mt-0.5">
+                        {price > 0 ? `+₦${price.toLocaleString()}` : 'Free'}
+                        {item.unit ? (
+                          <span className="font-normal text-gray-400"> · {item.unit}</span>
+                        ) : null}
+                      </p>
+                    </div>
+                  </div>
+
+                  <span
+                    className={`px-3 py-1.5 rounded-xl text-xs font-bold shrink-0 ${
+                      isSelected
+                        ? 'bg-[#2E7D32] text-white'
+                        : 'bg-gray-100 text-gray-700'
+                    }`}
+                  >
+                    {isSelected ? 'Added' : 'Add'}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
       {/* Add Optional Items — protein cards */}
       {proteins.length > 0 && (
         <div className="px-3 mt-5">
@@ -363,7 +485,7 @@ export default function MealKitDetail({ pkg }) {
         </div>
       )}
 
-      {/* Floating bottom CTA — compact, clear of the bottom nav and page content */}
+      {/* Floating bottom CTA */}
       <div
         className="fixed left-0 right-0 z-30 max-w-md mx-auto px-3"
         style={{ bottom: 'calc(env(safe-area-inset-bottom) + 84px)' }}
