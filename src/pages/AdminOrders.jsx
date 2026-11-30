@@ -3,9 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { base44 } from '@/api/base44Client';
 import { notifyOrderStatusChanged } from '@/lib/notifications';
 import SheetSelect from '@/components/SheetSelect';
-import { getStatusLabel } from '@/lib/emailTemplates';
 import {
-  ArrowLeft,
   Loader2,
   Lock,
   Mail,
@@ -76,7 +74,7 @@ function OrderCard({ order, onStatusChange, updatingId, highlighted, onViewCusto
           </div>
           <p className="text-xs text-muted-foreground">
             {order.customer_name} · {order.items?.length || 0} items · ₦
-            {order.total.toLocaleString()}
+            {Number(order.total || 0).toLocaleString()}
           </p>
         </div>
       </button>
@@ -126,7 +124,7 @@ function OrderCard({ order, onStatusChange, updatingId, highlighted, onViewCusto
           <div className="flex justify-between text-sm">
             <span className="text-muted-foreground">Total</span>
             <span className="font-bold text-[#2E7D32]">
-              ₦{order.total.toLocaleString()}
+              ₦{Number(order.total || 0).toLocaleString()}
             </span>
           </div>
 
@@ -241,6 +239,9 @@ export default function AdminOrders() {
   const [user, setUser] = useState(null);
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [paymentWarning, setPaymentWarning] = useState('');
+  const [authError, setAuthError] = useState('');
   const [updatingId, setUpdatingId] = useState(null);
   const [customerFilter, setCustomerFilter] = useState(null);
   const [search, setSearch] = useState('');
@@ -250,23 +251,72 @@ export default function AdminOrders() {
   const [assignOrder, setAssignOrder] = useState(null);
 
   useEffect(() => {
-    base44.auth.me().then(setUser).catch(() => {});
+    let active = true;
+
+    base44.auth.me()
+      .then((currentUser) => {
+        if (active) setUser(currentUser);
+      })
+      .catch((error) => {
+        console.error('Admin authentication lookup failed:', error);
+        if (active) {
+          setAuthError(error?.message || 'Could not verify your admin session. Please sign in again.');
+          setLoading(false);
+        }
+      });
+
+    return () => {
+      active = false;
+    };
   }, []);
 
   const loadOrders = async () => {
     setLoading(true);
+    setLoadError('');
+    setPaymentWarning('');
+
     try {
-      const list = await base44.entities.Order.list('-created_date', 100);
-      // Fulfillment gate: verify payment via the Payment entity (not the
-      // client-writable order.payment_status field).
-      const paidRes = await base44.entities.Payment.filter(
-        { status: 'paid' },
-        { limit: 200, fields: ['order_id'] }
-      );
-      const paidIds = new Set((paidRes.items || []).map((p) => p.order_id));
-      setOrders(list.map((o) => ({ ...o, _paid: paidIds.has(o.id) })));
-    } catch (e) {
-      console.error(e);
+      // Load orders independently. A payment lookup failure must never hide
+      // otherwise valid orders from the admin page.
+      const orderResponse = await base44.entities.Order.list('-created_date', 100);
+      const orderList = Array.isArray(orderResponse)
+        ? orderResponse
+        : Array.isArray(orderResponse?.items)
+          ? orderResponse.items
+          : null;
+
+      if (!orderList) {
+        throw new Error('The orders service returned an unexpected response.');
+      }
+
+      // Payment records are checked separately for the rider-assignment gate.
+      // If this lookup fails, orders remain visible but rider assignment stays
+      // locked until payment can be verified.
+      let paidIds = new Set();
+      try {
+        const paidResponse = await base44.entities.Payment.filter(
+          { status: 'paid' },
+          { limit: 200, fields: ['order_id'] }
+        );
+        const paymentList = Array.isArray(paidResponse)
+          ? paidResponse
+          : Array.isArray(paidResponse?.items)
+            ? paidResponse.items
+            : [];
+        paidIds = new Set(paymentList.map((payment) => payment.order_id).filter(Boolean));
+      } catch (paymentError) {
+        console.error('Admin payment verification lookup failed:', paymentError);
+        setPaymentWarning('Orders loaded, but payment verification is temporarily unavailable. Rider assignment is disabled until payment verification works again.');
+      }
+
+      setOrders(orderList.map((order) => ({
+        ...order,
+        _paid: paidIds.has(order.id),
+      })));
+    } catch (error) {
+      console.error('Admin orders loading failed:', error);
+      setLoadError(error?.message || 'Could not load orders. Please refresh and try again.');
+      setOrders([]);
     } finally {
       setLoading(false);
     }
@@ -293,12 +343,20 @@ export default function AdminOrders() {
     }
   };
 
-  if (!user || loading) {
+  if (loading && !user) {
     return (
       <div className="p-8 text-center">
         <Loader2 className="w-6 h-6 animate-spin text-[#2E7D32] mx-auto" />
-      </div>);
+      </div>
+    );
+  }
 
+  if (!user) {
+    return (
+      <div className="p-8 text-center">
+        <p className="text-sm text-red-600">{authError || 'Your admin session could not be verified. Please sign in again.'}</p>
+      </div>
+    );
   }
 
   if (user.role !== 'admin') {
@@ -324,7 +382,10 @@ export default function AdminOrders() {
     if (statusFilter !== 'all' && o.status !== statusFilter) return false;
     if (paymentFilter !== 'all' && (o.payment_status || 'Pending') !== paymentFilter) return false;
     if (dateFilter) {
-      const d = o.created_date ? new Date(o.created_date).toISOString().slice(0, 10) : '';
+      const createdDate = o.created_date ? new Date(o.created_date) : null;
+      const d = createdDate && !Number.isNaN(createdDate.getTime())
+        ? createdDate.toISOString().slice(0, 10)
+        : '';
       if (d !== dateFilter) return false;
     }
     if (search.trim()) {
@@ -382,6 +443,18 @@ export default function AdminOrders() {
         Tap an order to expand it and update its status. The customer is emailed
         automatically when the status changes.
       </p>
+      {loadError && (
+        <div className="rounded-xl border border-red-200 bg-red-50 text-red-700 p-3 mb-3 text-xs">
+          <p className="font-semibold mb-1">Orders could not be loaded</p>
+          <p>{loadError}</p>
+          <button onClick={loadOrders} className="mt-2 font-bold underline">Try again</button>
+        </div>
+      )}
+      {paymentWarning && (
+        <div className="rounded-xl border border-amber-200 bg-amber-50 text-amber-800 p-3 mb-3 text-xs">
+          {paymentWarning}
+        </div>
+      )}
 
       {/* Search & filters */}
       <div className="bg-card rounded-2xl border border-border p-3 mb-3 space-y-3">
@@ -441,10 +514,18 @@ export default function AdminOrders() {
         {filteredOrders.length} order{filteredOrders.length !== 1 ? 's' : ''}
       </p>
 
-      {filteredOrders.length === 0 ?
-      <div className="text-center py-16">
-          <p className="text-sm text-gray-400">No orders match your filters.</p>
-        </div> :
+      {loading ? (
+        <div className="text-center py-16">
+          <Loader2 className="w-6 h-6 animate-spin text-[#2E7D32] mx-auto" />
+          <p className="text-sm text-gray-400 mt-2">Loading orders…</p>
+        </div>
+      ) : filteredOrders.length === 0 ? (
+        <div className="text-center py-16">
+          <p className="text-sm text-gray-400">
+            {loadError ? 'Orders are unavailable because the request failed.' : 'No orders match your filters.'}
+          </p>
+        </div>
+      ) :
 
       <div className="space-y-3">
           {filteredOrders.map((order) =>
