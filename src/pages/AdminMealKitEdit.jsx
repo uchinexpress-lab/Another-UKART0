@@ -43,7 +43,6 @@ export default function AdminMealKitEdit() {
   const [sizes, setSizes] = useState([]);
   const [addons, setAddons] = useState([]);
   const [optionalItems, setOptionalItems] = useState([]);
-  const [cookingSteps, setCookingSteps] = useState([]);
 
   useEffect(() => {
     if (isNew) return;
@@ -69,7 +68,6 @@ export default function AdminMealKitEdit() {
       setSizes(pkg.sizes || []);
       setAddons(pkg.addons || []);
       setOptionalItems(pkg.optional_items || []);
-      setCookingSteps(pkg.cooking_steps || []);
       setLoading(false);
     });
     base44.entities.Product.list().then(setAllProducts);
@@ -106,7 +104,6 @@ export default function AdminMealKitEdit() {
       sizes,
       addons,
       optional_items: optionalItems,
-      cooking_steps: cookingSteps,
     };
     try {
       if (isNew) {
@@ -128,7 +125,6 @@ export default function AdminMealKitEdit() {
     name, description, total_price: totalPrice, original_total: originalTotal,
     serves: serves === 'Custom' ? customServes : serves, prep_time: prepTime,
     image, items, sizes, addons, optional_items: optionalItems,
-    cooking_steps: cookingSteps,
   };
 
   const bgSize = imageSettings.zoom > 1
@@ -184,9 +180,6 @@ export default function AdminMealKitEdit() {
                   backgroundSize: bgSize,
                   backgroundPosition: `${imageSettings.pos_x}% ${imageSettings.pos_y}%`,
                   backgroundRepeat: 'no-repeat',
-              <Section title="Cooking Method (Step-by-Step)">
-  <CookingMethodEditor steps={cookingSteps} onChange={setCookingSteps} />
-</Section>
                 }} />
               </div>
               <div className="flex gap-2">
@@ -271,77 +264,6 @@ function TextArea({ label, value, onChange, placeholder }) {
   );
 }
 function Toggle({ label, value, onChange }) {
-  function CookingMethodEditor({ steps = [], onChange }) {
-  const [stepText, setStepText] = useState('');
-  const [stepTime, setStepTime] = useState('');
-
-  const addStep = () => {
-    if (!stepText.trim()) return;
-    onChange([...steps, { instruction: stepText.trim(), duration: stepTime.trim() }]);
-    setStepText('');
-    setStepTime('');
-  };
-
-  const removeStep = (index) => {
-    onChange(steps.filter((_, i) => i !== index));
-  };
-
-  return (
-    <div className="space-y-3">
-      {steps.length > 0 && (
-        <div className="space-y-2">
-          {steps.map((s, i) => (
-            <div key={i} className="flex items-start gap-2.5 p-2.5 rounded-xl bg-muted/50 border border-border">
-              <span className="w-6 h-6 rounded-full bg-[#2E7D32] text-white text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">
-                {i + 1}
-              </span>
-              <div className="flex-1 min-w-0">
-                <p className="text-xs text-foreground leading-relaxed">{s.instruction}</p>
-                {s.duration && (
-                  <p className="text-[11px] font-semibold text-[#2E7D32] mt-0.5">{s.duration}</p>
-                )}
-              </div>
-              <button
-                type="button"
-                onClick={() => removeStep(i)}
-                className="text-xs text-red-500 font-semibold px-1.5 py-0.5"
-              >
-                Remove
-              </button>
-            </div>
-          ))}
-        </div>
-      )}
-
-      <div className="space-y-2">
-        <textarea
-          value={stepText}
-          onChange={(e) => setStepText(e.target.value)}
-          placeholder={`Step ${steps.length + 1}: e.g. Blend the peppers and onions until smooth...`}
-          rows={2}
-          className="w-full px-3 py-2 rounded-xl border border-input bg-background text-sm focus:outline-none focus:ring-2 focus:ring-[#2E7D32]/30"
-        />
-        <div className="flex gap-2">
-          <input
-            type="text"
-            value={stepTime}
-            onChange={(e) => setStepTime(e.target.value)}
-            placeholder="Time (optional, e.g. 10 mins)"
-            className="flex-1 px-3 py-2 rounded-xl border border-input bg-background text-xs focus:outline-none focus:ring-2 focus:ring-[#2E7D32]/30"
-          />
-          <button
-            type="button"
-            onClick={addStep}
-            disabled={!stepText.trim()}
-            className="px-4 py-2 rounded-xl bg-[#2E7D32] text-white text-xs font-bold disabled:opacity-50"
-          >
-            + Add Step
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-}
   return (
     <div className="flex items-center justify-between p-3 rounded-xl bg-muted/50">
       <label className="text-xs font-semibold text-foreground">{label}</label>
