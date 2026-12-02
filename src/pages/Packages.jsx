@@ -46,39 +46,39 @@ export default function Packages() {
 
   return (
     <PullToRefresh onRefresh={loadPackages}>
-    <div className="uk-page">
-      <h1 className="uk-title mb-1">{title}</h1>
-      <p className="uk-sub mb-3">{subtitle}</p>
+      <div className="uk-page">
+        <h1 className="uk-title mb-1">{title}</h1>
+        <p className="uk-sub mb-3">{subtitle}</p>
 
-      <div className="flex gap-2 overflow-x-auto scrollbar-hide mb-4 -mx-1 px-1">
-        <button
-          onClick={() => setTab('essentials')}
-          className={`uk-chip ${tab === 'essentials' ? 'uk-chip-active' : ''}`}
-        >
-          Essentials
-        </button>
-        <button
-          onClick={() => setTab('meal_kits')}
-          className={`uk-chip ${tab === 'meal_kits' ? 'uk-chip-active' : ''}`}
-        >
-          Meal Kits
-        </button>
+        <div className="flex gap-2 overflow-x-auto scrollbar-hide mb-4 -mx-1 px-1">
+          <button
+            onClick={() => setTab('essentials')}
+            className={`uk-chip ${tab === 'essentials' ? 'uk-chip-active' : ''}`}
+          >
+            Essentials
+          </button>
+          <button
+            onClick={() => setTab('meal_kits')}
+            className={`uk-chip ${tab === 'meal_kits' ? 'uk-chip-active' : ''}`}
+          >
+            Meal Kits
+          </button>
+        </div>
+
+        {tab === 'essentials' ? (
+          <div className="grid grid-cols-2 gap-3">
+            {essentials.map((pkg) => (
+              <PackageCard key={pkg.id} pkg={pkg} className="w-full" />
+            ))}
+          </div>
+        ) : (
+          <div className="grid grid-cols-2 gap-3">
+            {mealKits.map((pkg) => (
+              <MealKitCard key={pkg.id} pkg={pkg} />
+            ))}
+          </div>
+        )}
       </div>
-
-      {tab === 'essentials' ? (
-        <div className="space-y-4">
-          {essentials.map((pkg) => (
-            <PackageCard key={pkg.id} pkg={pkg} className="w-full" />
-          ))}
-        </div>
-      ) : (
-        <div className="grid grid-cols-2 gap-3">
-          {mealKits.map((pkg) => (
-            <MealKitCard key={pkg.id} pkg={pkg} />
-          ))}
-        </div>
-      )}
-    </div>
     </PullToRefresh>
   );
 }
