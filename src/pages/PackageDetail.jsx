@@ -39,7 +39,10 @@ export default function PackageDetail() {
   }
 
   // Essentials packages keep the existing layout.
-  const savings = (pkg.original_total || 0) - (pkg.total_price || 0);
+  const totalPrice = pkg.total_price ?? pkg.starting_price ?? 0;
+  const originalTotal = pkg.original_total ?? 0;
+  const itemCount = pkg.item_count ?? pkg.items?.length ?? 0;
+  const savings = originalTotal - totalPrice;
 
   return (
     <div className="pb-32">
@@ -67,11 +70,11 @@ export default function PackageDetail() {
 
         <div className="flex items-center gap-2 mt-2.5">
           <span className="text-xl font-bold text-retail">
-            ₦{pkg.total_price.toLocaleString()}
+            ₦{totalPrice.toLocaleString()}
           </span>
-          {pkg.original_total > pkg.total_price && (
+          {originalTotal > totalPrice && (
             <span className="text-[12px] text-muted-foreground line-through">
-              ₦{pkg.original_total.toLocaleString()}
+              ₦{originalTotal.toLocaleString()}
             </span>
           )}
           {savings > 0 && <span className="uk-meta-chip">Save ₦{savings.toLocaleString()}</span>}
@@ -81,7 +84,7 @@ export default function PackageDetail() {
       {pkg.items?.length > 0 && (
         <div className="px-4 mt-5">
           <p className="uk-section-label mb-2">
-            What&apos;s included · {pkg.item_count} items
+            What&apos;s included · {itemCount} items
           </p>
           <div className="uk-card divide-y divide-border overflow-hidden">
             {pkg.items.map((item, i) => (
@@ -108,7 +111,7 @@ export default function PackageDetail() {
                 <div className="min-w-0">
                   <p className="text-[13px] font-medium text-foreground truncate">{addon.name}</p>
                   <p className="text-[12px] font-bold text-retail">
-                    ₦{addon.price.toLocaleString()}
+                    ₦{(addon.price ?? 0).toLocaleString()}
                   </p>
                 </div>
                 <button
@@ -116,7 +119,7 @@ export default function PackageDetail() {
                     addItem({
                       id: `addon-${pkg.id}-${i}`,
                       name: addon.name,
-                      price: addon.price,
+                      price: addon.price ?? 0,
                       image: pkg.image,
                       unit: '1 pack',
                     })
@@ -141,9 +144,9 @@ export default function PackageDetail() {
             addItem({
               id: `package-${pkg.id}`,
               name: pkg.name,
-              price: pkg.total_price,
+              price: totalPrice,
               image: pkg.image,
-              unit: `${pkg.item_count} items`,
+              unit: `${itemCount} items`,
             });
             navigate('/cart');
           }}
