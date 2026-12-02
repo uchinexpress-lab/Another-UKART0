@@ -13,6 +13,7 @@ const badgeColors = {
 export default function PackageCard({ pkg, className }) {
   const navigate = useNavigate();
   const widthClass = className || 'w-72 flex-shrink-0';
+  const displayPrice = pkg.starting_price ?? pkg.total_price ?? 0;
 
   return (
     <motion.div
@@ -51,13 +52,13 @@ export default function PackageCard({ pkg, className }) {
         <p className="text-xs text-gray-500 mb-3 line-clamp-2">{pkg.description}</p>
         <div className="flex items-center gap-1.5 mb-3 text-xs text-gray-500">
           <Package className="w-3.5 h-3.5" />
-          <span>{pkg.item_count} items included</span>
+          <span>{pkg.item_count ?? 0} items included</span>
         </div>
         <div className="flex items-center justify-between">
           <div>
             <span className="text-[11px] text-gray-400 block">Starting from</span>
             <div className="text-lg font-bold text-[#2E7D32]">
-              ₦{pkg.starting_price.toLocaleString()}
+              ₦{displayPrice.toLocaleString()}
             </div>
           </div>
           <button
@@ -68,6 +69,6 @@ export default function PackageCard({ pkg, className }) {
           </button>
         </div>
       </div>
-    </motion.div>);
-
+    </motion.div>
+  );
 }
