@@ -49,6 +49,19 @@ const err = (error) => {
 };
 // ---------- entity adapter ----------
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const tablesWithImages = new Set(['products', 'packages', 'categories', 'banners']);
+
+async function removeOldStorageImage(url) {
+  if (!url || typeof url !== 'string') return;
+  const marker = '/storage/v1/object/public/app-media/';
+  const idx = url.indexOf(marker);
+  if (idx === -1) return;
+  const filePath = decodeURIComponent(url.slice(idx + marker.length).split('?')[0]);
+  if (filePath) {
+    await supabase.storage.from('app-media').remove([filePath]).catch(() => {});
+  }
+}
+
 function makeEntity(tableName) {
   return {
     async list(sort = '-created_date', limit) {
@@ -89,11 +102,24 @@ function makeEntity(tableName) {
       return data;
     },
     async update(id, patch) {
+      let oldImage = null;
+      if (tablesWithImages.has(tableName) && patch && 'image' in patch) {
+        const { data: existing } = await supabase.from(tableName).select('image').eq('id', id).maybeSingle();
+        if (existing?.image && existing.image !== patch.image) {
+          oldImage = existing.image;
+        }
+      }
       const { data, error } = await supabase.from(tableName).update(patch).eq('id', id).select().single();
       if (error) err(error);
+      if (oldImage) await removeOldStorageImage(oldImage);
       return data;
     },
     async delete(id) {
+      let oldImage = null;
+      if (tablesWithImages.has(tableName)) {
+        const { data: existing } = await supabase.from(tableName).select('image').eq('id', id).maybeSingle();
+        oldImage = existing?.image || null;
+      }
       const { data, error } = await supabase
         .from(tableName)
         .delete()
@@ -105,6 +131,7 @@ function makeEntity(tableName) {
         e.status = 403;
         throw e;
       }
+      if (oldImage) await removeOldStorageImage(oldImage);
       return { success: true };
     },
     // Live updates: re-fire a callback when any row in the table changes.
