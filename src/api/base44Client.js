@@ -1,8 +1,6 @@
 import { supabase } from './supabaseClient';
-
 // ---------- query translation ----------
 // Base44 used mongo-style operators; translate to PostgREST filters.
-
 function applyFilters(query, filters = {}) {
   let q = query;
   for (const [key, value] of Object.entries(filters)) {
@@ -30,7 +28,6 @@ function applyFilters(query, filters = {}) {
   }
   return q;
 }
-
 function applyOptions(q, options = {}) {
   if (options.sort) {
     let field = options.sort;
@@ -44,17 +41,14 @@ function applyOptions(q, options = {}) {
   }
   return q;
 }
-
 const err = (error) => {
   const e = new Error(error?.message || 'Database request failed');
   e.status = error?.code === 'PGRST301' || error?.code === '42501' ? 403 : 400;
   e.data = error;
   throw e;
 };
-
 // ---------- entity adapter ----------
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
 function makeEntity(tableName) {
   return {
     async list(sort = '-created_date', limit) {
@@ -67,7 +61,6 @@ function makeEntity(tableName) {
       if (error) err(error);
       return data || [];
     },
-
     async get(id) {
       let q = supabase.from(tableName).select('*');
       q = (typeof id === 'string' && uuidPattern.test(id))
@@ -78,33 +71,28 @@ function makeEntity(tableName) {
       if (!data) { const e = new Error('Not found'); e.status = 404; throw e; }
       return data;
     },
-
     async filter(filters = {}, options = {}) {
       const q = applyOptions(applyFilters(supabase.from(tableName).select('*'), filters), options);
       const { data, error } = await q;
       if (error) err(error);
       return { items: data || [], count: data?.length || 0, total: data?.length || 0 };
     },
-
     async count(filters = {}) {
       const q = applyFilters(supabase.from(tableName).select('*', { count: 'exact', head: true }), filters);
       const { count, error } = await q;
       if (error) err(error);
       return count || 0;
     },
-
     async create(payload) {
       const { data, error } = await supabase.from(tableName).insert(payload).select().single();
       if (error) err(error);
       return data;
     },
-
     async update(id, patch) {
       const { data, error } = await supabase.from(tableName).update(patch).eq('id', id).select().single();
       if (error) err(error);
       return data;
     },
-
     async delete(id) {
       const { data, error } = await supabase
         .from(tableName)
@@ -119,7 +107,6 @@ function makeEntity(tableName) {
       }
       return { success: true };
     },
-
     // Live updates: re-fire a callback when any row in the table changes.
     subscribe(callback) {
       const channel = supabase
@@ -132,7 +119,6 @@ function makeEntity(tableName) {
         .subscribe();
       return () => { supabase.removeChannel(channel); };
     },
-
     async aggregate({ query = {}, sum, count, avg, min, max, dateBucket, limit = 100 }) {
       // Translate a simple group-by aggregate into a PostgREST select expression.
       const aggregates = [];
@@ -141,7 +127,6 @@ function makeEntity(tableName) {
       if (min) aggregates.push(`${min}.min()`);
       if (max) aggregates.push(`${max}.max()`);
       if (count) aggregates.push(`${count}.count()`);
-
       let selectFields = '*';
       if (dateBucket?.field) {
         const unit = dateBucket.unit || 'day';
@@ -151,14 +136,11 @@ function makeEntity(tableName) {
         selectFields = `${dateBucket.field}::date as bucket_date, ${aggregates.join(', ')}`;
         void trunc;
       }
-
       let q = supabase.from(tableName).select(selectFields);
       q = applyFilters(q, query);
       if (limit) q = q.limit(limit);
-
       const { data, error } = await q;
       if (error) err(error);
-
       // Group and reduce in JS — the dataset here is bounded (e.g. 31 days of orders).
       const groups = new Map();
       for (const row of data || []) {
@@ -168,7 +150,6 @@ function makeEntity(tableName) {
         if (!groups.has(key)) groups.set(key, []);
         groups.get(key).push(row);
       }
-
       const rows = [];
       for (const [key, groupRows] of groups) {
         const r = {};
@@ -183,16 +164,13 @@ function makeEntity(tableName) {
         if (max) r[`${max}_max`] = Math.max(...groupRows.map((x) => Number(x[max]) || 0));
         rows.push(r);
       }
-
       return { rows };
     },
   };
 }
-
 // ---------- auth adapter ----------
 // Maps Base44 auth calls onto Supabase Auth. Returns the profile row from
 // public.users (auto-created by the on_auth_user_created DB trigger).
-
 const mapAuthUser = (sessionUser, profile) => ({
   id: sessionUser.id,
   email: sessionUser.email,
@@ -214,28 +192,23 @@ const mapAuthUser = (sessionUser, profile) => ({
   email_confirmed: !!sessionUser.email_confirmed_at,
   is_auth__email_verified: !!sessionUser.email_confirmed_at,
 });
-
 async function fetchProfile(userId) {
   const { data, error } = await supabase.from('users').select('*').eq('id', userId).maybeSingle();
   if (error) return null;
   return data;
 }
-
 async function currentUser() {
   const { data: { session } } = await supabase.auth.getSession();
   if (!session?.user) return null;
   const profile = await fetchProfile(session.user.id);
   return mapAuthUser(session.user, profile);
 }
-
 const auth = {
   async me() { return currentUser(); },
-
   async isAuthenticated() {
     const { data: { session } } = await supabase.auth.getSession();
     return !!session?.user;
   },
-
   async updateMe(patch) {
     const { data: { session } } = await supabase.auth.getSession();
     if (!session?.user) throw Object.assign(new Error('Not authenticated'), { status: 401 });
@@ -248,7 +221,6 @@ const auth = {
     }
     return currentUser();
   },
-
   async register({ email, password, full_name, phone, date_of_birth, referral_code }) {
     const { data, error } = await supabase.auth.signUp({
       email,
@@ -272,28 +244,23 @@ const auth = {
     // does not (e.g. the provider required confirmation), report that.
     return { user: data.user ? mapAuthUser(data.user, null) : null, needsVerification: !data.session };
   },
-
   async loginViaEmailPassword(email, password) {
     const { data, error } = await supabase.auth.signInWithPassword({ email, password });
     if (error) throw error;
     const profile = await fetchProfile(data.user.id);
     return mapAuthUser(data.user, profile);
   },
-
   async loginWithProvider(provider, returnTo) {
     const redirectTo = `${window.location.origin}/auth/callback${returnTo ? `?return_to=${encodeURIComponent(returnTo)}` : ''}`;
     const { error } = await supabase.auth.signInWithOAuth({ provider, options: { redirectTo } });
     if (error) throw error;
   },
-
   async setToken() {
     // Supabase JS manages tokens itself; kept for call-site compatibility.
   },
-
   async logout() {
     await supabase.auth.signOut();
   },
-
   async resetPasswordRequest(email) {
     const { error } = await supabase.auth.resetPasswordForEmail(email, {
       redirectTo: `${window.location.origin}/reset-password`,
@@ -301,50 +268,42 @@ const auth = {
     if (error) throw error;
     return { success: true };
   },
-
   async resetPassword({ newPassword }) {
     const { error } = await supabase.auth.updateUser({ password: newPassword });
     if (error) throw error;
     return { success: true };
   },
-
   async verifyOtp({ email, otpCode }) {
-  const cleanEmail = String(email || '').trim().toLowerCase();
-  const cleanToken = String(otpCode || '').replace(/\D/g, '').trim();
-  let res = await supabase.auth.verifyOtp({ email: cleanEmail, token: cleanToken, type: 'signup' });
-  if (res.error) {
-    res = await supabase.auth.verifyOtp({ email: cleanEmail, token: cleanToken, type: 'email' });
-  }
-  if (res.error) throw res.error;
-  if (res.data?.user) {
-    const profile = await fetchProfile(res.data.user.id);
-    return { user: mapAuthUser(res.data.user, profile), access_token: res.data.session?.access_token };
-  }
-  return { user: null };
-},
-
+    const cleanEmail = String(email || '').trim().toLowerCase();
+    const cleanToken = String(otpCode || '').replace(/\D/g, '').trim();
+    let res = await supabase.auth.verifyOtp({ email: cleanEmail, token: cleanToken, type: 'signup' });
+    if (res.error) {
+      res = await supabase.auth.verifyOtp({ email: cleanEmail, token: cleanToken, type: 'email' });
+    }
+    if (res.error) throw res.error;
+    if (res.data?.user) {
+      const profile = await fetchProfile(res.data.user.id);
+      return { user: mapAuthUser(res.data.user, profile), access_token: res.data.session?.access_token };
+    }
+    return { user: null };
+  },
   async resendOtp(email) {
     const { error } = await supabase.auth.resend({ email, type: 'signup' });
     if (error) throw error;
     return { success: true };
   },
-
   // Fired by the SDK before; Supabase handles redirects natively.
   async redirectToLogin(returnTo) {
     window.location.href = `/login${returnTo ? `?return_to=${encodeURIComponent(returnTo)}` : ''}`;
   },
-
   _supabase: supabase,
 };
-
 // ---------- functions adapter ----------
 const functionsUrl = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1`;
-
 async function invokeEdgeFunction(name, body) {
   const { data: { session } } = await supabase.auth.getSession();
   const headers = { 'Content-Type': 'application/json', Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_ANON_KEY}` };
   if (session?.access_token) headers.Authorization = `Bearer ${session.access_token}`;
-
   const response = await fetch(`${functionsUrl}/${name}`, {
     method: 'POST',
     headers,
@@ -361,18 +320,67 @@ async function invokeEdgeFunction(name, body) {
   }
   return json;
 }
-
 // ---------- uploads ----------
+async function compressImageToWebP(file, maxWidth = 900, quality = 0.78) {
+  if (!file || !file.type?.startsWith('image/') || file.type === 'image/gif') {
+    return file;
+  }
+
+  return new Promise((resolve) => {
+    const img = new window.Image();
+    const objectUrl = URL.createObjectURL(file);
+
+    img.onload = () => {
+      URL.revokeObjectURL(objectUrl);
+      let { width, height } = img;
+      if (width > maxWidth) {
+        height = Math.round((height * maxWidth) / width);
+        width = maxWidth;
+      }
+
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(img, 0, 0, width, height);
+
+      canvas.toBlob(
+        (blob) => {
+          if (!blob) {
+            resolve(file);
+            return;
+          }
+          const webpName = (file.name || 'image').replace(/\.[^/.]+$/, '') + '.webp';
+          resolve(new File([blob], webpName, { type: 'image/webp' }));
+        },
+        'image/webp',
+        quality
+      );
+    };
+
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      resolve(file);
+    };
+
+    img.src = objectUrl;
+  });
+}
+
 async function uploadToBucket(file, opts = {}) {
   const bucket = 'app-media';
-  const ext = file.name?.split('.').pop() || 'bin';
+  const processedFile = await compressImageToWebP(file);
+  const ext = processedFile.name?.split('.').pop() || 'bin';
   const path = `${opts.folder || 'uploads'}/${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
-  const { error } = await supabase.storage.from(bucket).upload(path, file, { upsert: false });
+  const { error } = await supabase.storage.from(bucket).upload(path, processedFile, {
+    upsert: false,
+    cacheControl: '31536000',
+    contentType: processedFile.type || undefined,
+  });
   if (error) throw error;
   const { data } = supabase.storage.from(bucket).getPublicUrl(path);
   return data.publicUrl;
 }
-
 const integrations = {
   Core: {
     async UploadFile({ file }) {
@@ -383,7 +391,6 @@ const integrations = {
     },
   },
 };
-
 // ---------- exports ----------
 const entityTables = {
   User: 'users',
@@ -413,16 +420,13 @@ const entityTables = {
   StaffAuditLog: 'staff_audit_logs',
   PageContent: 'page_contents',
 };
-
 const entities = Object.fromEntries(
   Object.entries(entityTables).map(([name, table]) => [name, makeEntity(table)])
 );
-
 export const base44 = {
   entities,
   auth,
   functions: { invoke: invokeEdgeFunction },
   integrations,
 };
-
 export default base44;
