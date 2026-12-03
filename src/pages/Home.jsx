@@ -118,6 +118,7 @@ export default function Home() {
         <BestSellers products={bestSellers} />
         {isSectionVisible('packages', true) && (
           <PackageCarousel packages={packages} />
+      <LivestockCarousel packages={packages} />
         )}
         {isSectionVisible('categories', true) && <FeaturedCategories />}
         {isSectionVisible('reviews', true) && (
