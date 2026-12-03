@@ -3,7 +3,7 @@ import { base44 } from '@/api/base44Client';
 import { usePageContent } from '@/lib/usePageContent';
 import QuickCategories from '@/components/categories/QuickCategories';
 import PromoBanner from '@/components/home/PromoBanner';
-import PackageCarousel from '@/components/home/PackageCarousel';
+import PackageCarousel, { LivestockCarousel } from '@/components/home/PackageCarousel';
 import FeaturedCategories from '@/components/home/FeaturedCategories';
 import BestSellers from '@/components/home/BestSellers';
 import WeeklyDeals from '@/components/home/WeeklyDeals';
