@@ -30,6 +30,7 @@ export default function Packages() {
 
   useEffect(() => {
     if (location.hash === '#meal-kits') setTab('meal_kits');
+    else if (location.hash === '#livestock') setTab('livestock');
   }, [location.hash]);
 
   if (loading) {
@@ -41,8 +42,9 @@ export default function Packages() {
   }
 
   const sellable = packages.filter((p) => p.active !== false);
-  const essentials = sellable.filter((p) => p.group !== 'meal_kits');
+  const essentials = sellable.filter((p) => p.group !== 'meal_kits' && p.group !== 'livestock');
   const mealKits = sellable.filter((p) => p.group === 'meal_kits');
+  const livestock = sellable.filter((p) => p.group === 'livestock');
 
   return (
     <PullToRefresh onRefresh={loadPackages}>
@@ -63,18 +65,34 @@ export default function Packages() {
           >
             Meal Kits
           </button>
+          <button
+            onClick={() => setTab('livestock')}
+            className={`uk-chip ${tab === 'livestock' ? 'uk-chip-active' : ''}`}
+          >
+            Live Animals
+          </button>
         </div>
 
-        {tab === 'essentials' ? (
+        {tab === 'essentials' && (
           <div className="grid grid-cols-2 gap-3">
             {essentials.map((pkg) => (
               <PackageCard key={pkg.id} pkg={pkg} className="w-full" />
             ))}
           </div>
-        ) : (
+        )}
+
+        {tab === 'meal_kits' && (
           <div className="grid grid-cols-2 gap-3">
             {mealKits.map((pkg) => (
               <MealKitCard key={pkg.id} pkg={pkg} />
+            ))}
+          </div>
+        )}
+
+        {tab === 'livestock' && (
+          <div className="grid grid-cols-2 gap-3">
+            {livestock.map((pkg) => (
+              <PackageCard key={pkg.id} pkg={pkg} className="w-full" />
             ))}
           </div>
         )}
