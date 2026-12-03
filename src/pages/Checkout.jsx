@@ -338,3 +338,421 @@ export default function Checkout() {
         referral_id: rewardRef ? rewardRef.id : null,
         referral_type: rewardRef ? rewardRef.type : null,
       };
+      const callbackUrl = `${window.location.origin}/payment/callback`;
+      const res = await base44.functions.invoke('process-paystack-payment', {
+        action: 'initialize',
+        checkoutData,
+        callbackUrl,
+      });
+      if (!res?.ok || !res?.access_code) {
+        throw new Error(res?.error || 'Could not start Paystack payment');
+      }
+      try {
+        await loadPaystackScript();
+      } catch {
+        throw new Error('Could not load the Paystack payment popup. Please check your connection and try again.');
+      }
+      await new Promise((resolve) => {
+        const handler = window.PaystackPop.setup({
+          key: PAYSTACK_PUBLIC_KEY,
+          email: validCustomerEmail,
+          amount: Math.round(grandTotal * 100),
+          ref: res.reference,
+          access_code: res.access_code,
+          onClose: () => {
+            setPlacing(false);
+            try {
+              base44.functions.invoke('process-paystack-payment', {
+                action: 'abandon',
+                reference: res.reference,
+              });
+            } catch {}
+            resolve({ closed: true });
+          },
+          callback: (paystackResponse) => {
+            const ref = paystackResponse.reference || res.reference;
+            window.location.href = `${window.location.origin}/payment/callback?reference=${encodeURIComponent(ref)}`;
+            resolve({ closed: false });
+          },
+        });
+        handler.openIframe();
+      });
+    } catch (e) {
+      setPlacing(false);
+      const msg = e?.message || 'Could not start payment. Please try again.';
+      alert(msg);
+    }
+  };
+
+  if (items.length === 0) {
+    return (
+      <div className="flex flex-col items-center justify-center p-8 text-center min-h-[60vh]">
+        <div className="w-20 h-20 rounded-full bg-primary/10 flex items-center justify-center mb-4">
+          <ShoppingBag className="w-10 h-10 text-retail" />
+        </div>
+        <h2 className="text-xl font-bold text-foreground mb-1">Your cart is empty</h2>
+        <p className="text-sm text-muted-foreground mb-4">Add items before checking out</p>
+        <Link to="/" className="bg-retail text-white text-sm font-bold px-6 py-3 rounded-full">
+          Start Shopping
+        </Link>
+      </div>
+    );
+  }
+
+  const fieldClass = 'uk-input';
+  const labelClass =
+    'text-[11px] font-bold uppercase tracking-wide text-muted-foreground flex items-center gap-1.5 mb-1.5';
+
+  return (
+    <div className="p-4 pb-10">
+      {/* Header */}
+      <div className="flex items-center justify-between mb-3">
+        <h2 className="uk-title">Checkout</h2>
+      </div>
+
+      {!meetsMinimumOrder && (
+        <div className="mb-4 p-3 rounded-xl bg-amber-50 border border-amber-200">
+          <p className="text-sm font-semibold text-amber-900">Minimum order: ₦5,000</p>
+          <p className="text-xs text-amber-800 mt-1">
+            Add ₦{(MINIMUM_ORDER - total).toLocaleString()} more to continue.
+          </p>
+          <button
+            onClick={() => navigate('/cart')}
+            className="text-xs font-bold text-amber-900 underline mt-2"
+          >
+            Return to cart
+          </button>
+        </div>
+      )}
+
+      {/* Cart summary */}
+      <div className="uk-card p-3.5 mb-4">
+        <div className="flex items-center justify-between text-sm mb-2">
+          <span className="text-muted-foreground">
+            {items.reduce((s, i) => s + i.quantity, 0)} items
+          </span>
+          <span className="font-bold text-retail">₦{grandTotal.toLocaleString()}</span>
+        </div>
+        {firstOrderDiscount > 0 && (
+          <div className="flex items-center gap-1.5 text-xs text-retail font-medium mb-2">
+            <Tag className="w-3.5 h-3.5" /> First order −₦{firstOrderDiscount.toLocaleString()} applied
+          </div>
+        )}
+        {referralDiscount > 0 && (
+          <div className="flex items-center gap-1.5 text-xs text-retail font-medium mb-2">
+            <Tag className="w-3.5 h-3.5" /> Referral reward −₦{Math.min(referralDiscount, total).toLocaleString()} applied
+          </div>
+        )}
+        {voucherDiscount > 0 && (
+          <div className="flex items-center gap-1.5 text-xs text-retail font-medium mb-2">
+            <Tag className="w-3.5 h-3.5" /> Voucher {voucher.code} −₦{voucherDiscount.toLocaleString()} applied
+          </div>
+        )}
+        <div className="flex gap-1 overflow-x-auto scrollbar-hide">
+          {items.map((i) => (
+            <img
+              key={i.id}
+              src={i.image}
+              alt={i.name}
+              className="w-10 h-10 rounded-lg object-cover flex-shrink-0"
+            />
+          ))}
+        </div>
+      </div>
+
+      {/* 1. Delivery address */}
+      <p className="uk-section-label mb-2">1. Delivery address</p>
+      {savedAddresses.length > 0 && (
+        <div className="mb-4">
+          <p className="text-xs font-semibold text-muted-foreground flex items-center gap-1.5 mb-2">
+            <History className="w-3.5 h-3.5" /> Use a saved address
+          </p>
+          <div className="flex gap-2 overflow-x-auto scrollbar-hide pb-1">
+            {savedAddresses.map((a) => (
+              <button
+                key={a.id || a.address}
+                onClick={() => applySaved(a)}
+                className="flex-shrink-0 text-left text-xs bg-card border border-border rounded-xl px-3 py-2 w-44 active:scale-95 transition-transform"
+              >
+                {a.label && (
+                  <span className="text-[10px] font-bold text-[#2E7D32] bg-[#2E7D32]/10 px-1.5 py-0.5 rounded-full mb-0.5 inline-block">
+                    {a.label}
+                  </span>
+                )}
+                <span className="font-semibold text-foreground block line-clamp-1">{a.name}</span>
+                <span className="text-muted-foreground line-clamp-2">{a.address}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      <div className="uk-card p-4 mb-4">
+        <div className="flex items-center gap-2.5">
+          <div className="uk-icon-btn">
+            <Truck className="w-[18px] h-[18px]" />
+          </div>
+          <div className="min-w-0">
+            <p className="text-[13px] font-bold text-foreground">
+              {zone === 'mainland' ? 'Outside Lagos Island' : 'Lagos Island'}
+            </p>
+            <p className="text-[11px] text-muted-foreground">
+              Delivery area detected from your address
+            </p>
+          </div>
+        </div>
+      </div>
+      <div className="uk-card p-4 space-y-4">
+        <div>
+          <label className={labelClass}>
+            <User className="w-3.5 h-3.5" /> Full Name
+          </label>
+          <input
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="e.g. Adaeze Okafor"
+            className={fieldClass}
+          />
+        </div>
+        <div>
+          <label className={labelClass}>
+            <MapPin className="w-3.5 h-3.5" /> House Address
+          </label>
+          <AddressAutocomplete
+            value={address}
+            onChange={handleAddressChange}
+            onResolved={(d) => {
+              const addressZone = classifyAddressZone(d?.address);
+              if (addressZone) setZone(addressZone);
+              else if (d?.zone === 'island' || d?.zone === 'mainland') setZone(d.zone);
+              if (d?.lat != null && d?.lng != null) {
+                setCoords({ lat: d.lat, lng: d.lng });
+              }
+            }}
+            placeholder="Start typing your street or estate"
+            className={fieldClass}
+          />
+          <p className="text-[11px] text-muted-foreground mt-1.5">
+            Pick the suggestion so we find your exact street, then add your house or flat number.
+          </p>
+          <div className="mt-3">
+            <AddressPickerMap
+              onConfirmLocation={({ address: pickedAddress, lat, lng, zone: detectedZone }) => {
+                if (pickedAddress) setAddress(pickedAddress);
+                const addressZone = classifyAddressZone(pickedAddress);
+                if (addressZone) setZone(addressZone);
+                else if (detectedZone === 'island' || detectedZone === 'mainland') setZone(detectedZone);
+                setCoords({ lat, lng });
+              }}
+            />
+          </div>
+        </div>
+        <div>
+          <label className={labelClass}>
+            <Navigation className="w-3.5 h-3.5" /> Landmark
+          </label>
+          <input
+            value={landmark}
+            onChange={(e) => setLandmark(e.target.value)}
+            placeholder="e.g. opposite Total filling station"
+            className={fieldClass}
+          />
+        </div>
+        <div>
+          <label className={labelClass}>
+            <Phone className="w-3.5 h-3.5" /> Phone Number
+          </label>
+          <input
+            value={phone}
+            onChange={(e) => setPhone(e.target.value)}
+            placeholder="e.g. 0803 123 4567"
+            inputMode="tel"
+            className={fieldClass}
+          />
+        </div>
+        <div>
+          <label className={labelClass}>
+            <Phone className="w-3.5 h-3.5" /> Alternative Phone
+          </label>
+          <input
+            value={altPhone}
+            onChange={(e) => setAltPhone(e.target.value)}
+            placeholder="Optional — another number we can reach you on"
+            inputMode="tel"
+            className={fieldClass}
+          />
+        </div>
+      </div>
+
+      {/* 2. Payment */}
+      <p className="uk-section-label mb-2 mt-5">2. Payment</p>
+      <div className="uk-card p-4 mb-4">
+        <p className="text-sm font-bold text-foreground mb-3">Payment Method</p>
+        <div className="uk-radio-card uk-radio-card-active">
+          <div className="uk-icon-btn">
+            <CreditCard className="w-[18px] h-[18px]" />
+          </div>
+          <div className="flex-1">
+            <p className="text-[13px] font-bold text-foreground">Pay Online</p>
+          </div>
+          <div className="w-5 h-5 rounded-full border-2 border-retail flex items-center justify-center">
+            <div className="w-2.5 h-2.5 rounded-full bg-retail" />
+          </div>
+        </div>
+        <div className="flex items-center gap-1.5 mt-2.5 text-[11px] text-muted-foreground">
+          <Lock className="w-3 h-3" /> Secured by Paystack
+        </div>
+      </div>
+
+      {/* Voucher / Promo code */}
+      <div className="uk-card p-4 mb-4">
+        <label className={labelClass}>
+          <Tag className="w-3.5 h-3.5" /> Voucher / Promo Code
+        </label>
+        {voucher ? (
+          <div className="flex items-center justify-between bg-primary/10 rounded-xl px-3 py-2.5">
+            <span className="text-sm font-semibold text-retail">
+              {voucher.code} (
+              {voucher.discount_type === 'fixed_amount'
+                ? `₦${(voucher.discount_amount || 0).toLocaleString()} off`
+                : `${voucher.discount_percent}% off`}
+              )
+            </span>
+            <button
+              onClick={() => {
+                setVoucher(null);
+                setVoucherCode('');
+              }}
+              className="text-retail"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        ) : (
+          <div className="flex gap-2">
+            <input
+              value={voucherCode}
+              onChange={(e) => setVoucherCode(e.target.value)}
+              placeholder="Enter code"
+              className="uk-input flex-1"
+            />
+            <button
+              onClick={applyVoucher}
+              className="px-4 rounded-xl bg-retail text-white text-sm font-semibold"
+            >
+              Apply
+            </button>
+          </div>
+        )}
+        {voucherError && <p className="text-xs text-red-500 mt-1.5">{voucherError}</p>}
+      </div>
+      {/* Order summary */}
+      <div className="uk-card p-4 space-y-2">
+        <p className="text-sm font-bold text-foreground mb-1">Order Summary</p>
+        <div className="flex justify-between text-sm">
+          <span className="text-muted-foreground">Subtotal</span>
+          <span className="text-foreground font-medium">₦{total.toLocaleString()}</span>
+        </div>
+
+        {/* Breakdown when cart contains both groceries and live animals */}
+        {livestockItems.length > 0 && regularItems.length > 0 ? (
+          <>
+            <div className="flex justify-between text-sm">
+              <span className="text-muted-foreground">
+                Grocery delivery {heavyLoadFee > 0 ? '(incl. heavy load)' : ''}
+                {deliveryDiscount > 0 && (
+                  <span className="block text-[11px] font-semibold text-retail">
+                    {deliveryDiscountPercent}% splash discount
+                  </span>
+                )}
+              </span>
+              <span className="text-right">
+                {deliveryDiscount > 0 && (
+                  <span className="block text-[12px] text-muted-foreground line-through">
+                    ₦{regularDeliveryBase.toLocaleString()}
+                  </span>
+                )}
+                <span className="text-foreground font-medium">
+                  {baseRegularDelivery === 0 ? 'Free' : `₦${baseRegularDelivery.toLocaleString()}`}
+                </span>
+              </span>
+            </div>
+            <div className="flex justify-between text-sm">
+              <span className="text-muted-foreground">Live animal delivery</span>
+              <span className="text-foreground font-medium">
+                ₦{livestockDeliveryFee.toLocaleString()}
+              </span>
+            </div>
+          </>
+        ) : (
+          <div className="flex justify-between text-sm">
+            <span className="text-muted-foreground">
+              Delivery fee {heavyLoadFee > 0 ? '(incl. heavy load)' : ''}
+              {deliveryDiscount > 0 && (
+                <span className="block text-[11px] font-semibold text-retail">
+                  {deliveryDiscountPercent}% splash discount
+                </span>
+              )}
+            </span>
+            <span className="text-right">
+              {deliveryDiscount > 0 && (
+                <span className="block text-[12px] text-muted-foreground line-through">
+                  ₦{deliveryBase.toLocaleString()}
+                </span>
+              )}
+              <span className="text-foreground font-semibold">
+                {deliveryFee === 0 ? 'Free' : `₦${deliveryFee.toLocaleString()}`}
+              </span>
+            </span>
+          </div>
+        )}
+
+        <div className="flex justify-between text-sm">
+          <span className="text-muted-foreground">Service fee</span>
+          <span className="text-foreground font-medium">₦{serviceFee.toLocaleString()}</span>
+        </div>
+        {firstOrderDiscount > 0 && (
+          <div className="flex justify-between text-sm">
+            <span className="text-muted-foreground">First Order Discount</span>
+            <span className="text-retail font-semibold">−₦{firstOrderDiscount.toLocaleString()}</span>
+          </div>
+        )}
+        {referralDiscount + voucherDiscount > 0 && (
+          <div className="flex justify-between text-sm">
+            <span className="text-muted-foreground">
+              Discount {voucher ? `(${voucher.code})` : ''}
+            </span>
+            <span className="text-retail font-semibold">
+              −₦{(referralDiscount + voucherDiscount).toLocaleString()}
+            </span>
+          </div>
+        )}
+        <div className="border-t border-border pt-2 flex justify-between">
+          <span className="text-sm font-bold text-foreground">Total</span>
+          <span className="text-lg font-bold text-retail">₦{grandTotal.toLocaleString()}</span>
+        </div>
+      </div>
+
+      {/* Same-day cutoff notice */}
+      <div className="uk-card p-3.5 mt-4 flex items-start gap-2.5">
+        <Clock className="w-4 h-4 text-retail shrink-0 mt-0.5" />
+        <p className="text-[12px] font-medium text-foreground">
+          Orders placed from 5pm will be delivered the next day.
+        </p>
+      </div>
+
+      {/* Pay button — last on the page */}
+      <div className="mt-3">
+        <button onClick={placeOrder} disabled={!canPlace} className="uk-btn">
+          {placing ? (
+            <>
+              <Loader2 className="w-4 h-4 animate-spin" /> Placing order...
+            </>
+          ) : (
+            <>Pay ₦{grandTotal.toLocaleString()}</>
+          )}
+        </button>
+      </div>
+    </div>
+  );
+}
