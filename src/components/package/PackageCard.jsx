@@ -1,7 +1,7 @@
 import React from 'react';
 import { motion } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
-import { ArrowRight, Package } from 'lucide-react';
+import { ArrowRight, Package, Truck } from 'lucide-react';
 import { Image } from '@/components/ui/image';
 
 const badgeColors = {
@@ -14,6 +14,8 @@ export default function PackageCard({ pkg, className }) {
   const navigate = useNavigate();
   const widthClass = className || 'w-56 flex-shrink-0';
   const displayPrice = pkg.starting_price ?? pkg.total_price ?? 0;
+  const oldPrice = pkg.original_total ?? 0;
+  const isLivestock = pkg.group === 'livestock';
 
   return (
     <motion.div
@@ -57,19 +59,35 @@ export default function PackageCard({ pkg, className }) {
           <p className="text-[11px] text-gray-500 mb-2 line-clamp-1">
             {pkg.description}
           </p>
-          <div className="flex items-center gap-1 mb-2.5 text-[11px] text-gray-500">
-            <Package className="w-3 h-3 shrink-0" />
-            <span>{pkg.item_count ?? 0} items included</span>
-          </div>
+          {isLivestock ? (
+            <div className="flex items-center gap-1 mb-2.5 text-[11px] text-amber-700 font-medium">
+              <Truck className="w-3 h-3 shrink-0" />
+              <span>
+                Delivery: ₦{Number(pkg.delivery_fee || 0).toLocaleString()}
+              </span>
+            </div>
+          ) : (
+            <div className="flex items-center gap-1 mb-2.5 text-[11px] text-gray-500">
+              <Package className="w-3 h-3 shrink-0" />
+              <span>{pkg.item_count ?? 0} items included</span>
+            </div>
+          )}
         </div>
 
         <div className="flex items-center justify-between pt-2 border-t border-border/50">
           <div>
             <span className="text-[10px] text-gray-400 block leading-none">
-              Starting from
+              {isLivestock ? 'Price' : 'Starting from'}
             </span>
-            <div className="text-sm font-bold text-[#2E7D32] mt-0.5">
-              ₦{displayPrice.toLocaleString()}
+            <div className="flex items-baseline gap-1.5 mt-0.5">
+              <span className="text-sm font-bold text-[#2E7D32]">
+                ₦{displayPrice.toLocaleString()}
+              </span>
+              {oldPrice > displayPrice && (
+                <span className="text-[11px] text-gray-400 line-through">
+                  ₦{oldPrice.toLocaleString()}
+                </span>
+              )}
             </div>
           </div>
           <button
