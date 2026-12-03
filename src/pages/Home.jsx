@@ -116,10 +116,10 @@ export default function Home() {
           <PopularMealKits packages={packages} />
         )}
         <BestSellers products={bestSellers} />
-        {isSectionVisible('packages', true) && (
-          <PackageCarousel packages={packages} />
-      <LivestockCarousel packages={packages} />
-        )}
+     {isSectionVisible('packages', true) && (
+       <PackageCarousel packages={packages} />
+     )}
+     <LivestockCarousel packages={packages} />
         {isSectionVisible('categories', true) && <FeaturedCategories />}
         {isSectionVisible('reviews', true) && (
           <CustomerReviews reviews={reviews} />
