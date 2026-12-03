@@ -64,9 +64,9 @@ export function LivestockCarousel({ packages }) {
             <div
               key={pkg.id}
               onClick={() => navigate(`/package/${pkg.id}`)}
-              className="snap-start w-44 flex-shrink-0 bg-card rounded-2xl border border-border overflow-hidden shadow-xs cursor-pointer flex flex-col active:scale-[0.98] transition-transform"
+              className="snap-start w-32 flex-shrink-0 bg-card rounded-xl border border-border overflow-hidden shadow-2xs cursor-pointer flex flex-col active:scale-[0.98] transition-transform"
             >
-              <div className="relative h-24 bg-[#F1F8F1] flex items-center justify-center overflow-hidden">
+              <div className="relative h-20 bg-[#F1F8F1] flex items-center justify-center overflow-hidden">
                 {pkg.image ? (
                   <img
                     src={pkg.image}
@@ -74,31 +74,26 @@ export function LivestockCarousel({ packages }) {
                     className="w-full h-full object-contain p-1"
                   />
                 ) : (
-                  <span className="text-lg font-bold text-[#2E7D32]/30">
+                  <span className="text-base font-bold text-[#2E7D32]/30">
                     {(pkg.name || '?').charAt(0)}
                   </span>
                 )}
                 {pkg.badge && (
-                  <span className="absolute top-1.5 left-1.5 text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-[#2E7D32] text-white">
+                  <span className="absolute top-1 left-1 text-[8px] font-bold px-1.5 py-0.5 rounded-full bg-[#2E7D32] text-white leading-none">
                     {pkg.badge}
                   </span>
                 )}
               </div>
-              <div className="p-2.5 flex-1 flex flex-col justify-between">
-                <div>
-                  <h3 className="font-bold text-xs text-card-foreground line-clamp-1">
-                    {pkg.name}
-                  </h3>
-                  <p className="text-[10px] text-amber-700 font-medium mt-0.5">
-                    Delivery: ₦{Number(pkg.delivery_fee || 0).toLocaleString()}
-                  </p>
-                </div>
-                <div className="flex items-baseline gap-1.5 mt-1.5 pt-1.5 border-t border-border/50">
+              <div className="p-2 flex-1 flex flex-col justify-between">
+                <h3 className="font-semibold text-[11px] text-card-foreground leading-tight line-clamp-2">
+                  {pkg.name}
+                </h3>
+                <div className="flex items-baseline gap-1 mt-1">
                   <span className="text-xs font-bold text-[#2E7D32]">
                     ₦{price.toLocaleString()}
                   </span>
                   {oldPrice > price && (
-                    <span className="text-[10px] text-gray-400 line-through">
+                    <span className="text-[9px] text-gray-400 line-through">
                       ₦{oldPrice.toLocaleString()}
                     </span>
                   )}
