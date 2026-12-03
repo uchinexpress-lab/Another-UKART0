@@ -96,7 +96,6 @@ export default function Packages() {
             ))}
           </div>
         )}
-      </div>
     </PullToRefresh>
   );
 }
