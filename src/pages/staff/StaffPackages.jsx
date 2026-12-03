@@ -18,6 +18,7 @@ const FILTERS = [
   { key: 'out_of_stock', label: 'Out of Stock' },
   { key: 'essentials', label: 'Grocery Packages' },
   { key: 'meal_kits', label: 'Meal Kits' },
+  { key: 'livestock', label: 'Live Animals' },
 ];
 
 const formatNaira = (n) => `₦${(n || 0).toLocaleString()}`;
@@ -49,8 +50,10 @@ export default function StaffPackages() {
       case 'inactive': return p.active === false;
       case 'featured': return p.featured === true;
       case 'out_of_stock': return p.stock_status === 'out_of_stock';
-      case 'essentials': return p.group !== 'meal_kits';
+      case 'essentials': return p.group !== 'meal_kits' && p.group !== 'livestock';
       case 'meal_kits': return p.group === 'meal_kits';
+      case 'livestock': return p.group === 'livestock';
+
       default: return true;
     }
   });
@@ -221,7 +224,7 @@ export default function StaffPackages() {
                           </div>
                         </td>
                         <td className="px-3 py-3 text-xs text-gray-600">
-                          {pkg.group === 'meal_kits' ? 'Meal Kit' : 'Grocery'}
+                          {pkg.group === 'meal_kits' ? 'Meal Kit' : pkg.group === 'livestock' ? 'Live Animal' : 'Grocery Package'}
                         </td>
                         <td className="px-3 py-3 text-xs text-gray-600">
                           {pkg.item_count || pkg.items?.length || 0}
@@ -324,7 +327,7 @@ export default function StaffPackages() {
                     <div className="flex-1 min-w-0">
                       <p className="font-medium text-gray-900 text-sm">{pkg.name}</p>
                       <p className="text-xs text-gray-500">
-                        {pkg.group === 'meal_kits' ? 'Meal Kit' : 'Grocery Package'} ·{' '}
+                        {pkg.group === 'meal_kits' ? 'Meal Kit' : pkg.group === 'livestock' ? 'Live Animal' : 'Grocery Package'} ·{' '}
                         {pkg.item_count || pkg.items?.length || 0} items
                       </p>
                       <div className="flex items-center gap-2 mt-1">
