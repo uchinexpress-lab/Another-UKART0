@@ -66,12 +66,12 @@ export function LivestockCarousel({ packages }) {
               onClick={() => navigate(`/package/${pkg.id}`)}
               className="snap-start w-32 flex-shrink-0 bg-card rounded-xl border border-border overflow-hidden shadow-2xs cursor-pointer flex flex-col active:scale-[0.98] transition-transform"
             >
-              <div className="relative h-20 bg-[#F1F8F1] flex items-center justify-center overflow-hidden">
+              <div className="relative w-full aspect-square bg-[#F1F8F1] flex items-center justify-center overflow-hidden">
                 {pkg.image ? (
                   <img
                     src={pkg.image}
                     alt={pkg.name}
-                    className="w-full h-full object-contain p-1"
+                    className="w-full h-full object-cover"
                   />
                 ) : (
                   <span className="text-base font-bold text-[#2E7D32]/30">
@@ -79,7 +79,7 @@ export function LivestockCarousel({ packages }) {
                   </span>
                 )}
                 {pkg.badge && (
-                  <span className="absolute top-1 left-1 text-[8px] font-bold px-1.5 py-0.5 rounded-full bg-[#2E7D32] text-white leading-none">
+                  <span className="absolute top-1.5 left-1.5 text-[8px] font-bold px-1.5 py-0.5 rounded-full bg-[#2E7D32] text-white leading-none">
                     {pkg.badge}
                   </span>
                 )}
