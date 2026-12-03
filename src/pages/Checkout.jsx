@@ -24,7 +24,7 @@ function loadPaystackScript() {
   if (window.PaystackPop) return Promise.resolve();
   paystackScriptPromise = new Promise((resolve, reject) => {
     const script = document.createElement('script');
-    script.src = 'https://js.paystack.co/v1/inline.js';
+    script.src = 'https://paystack.co';
     script.onload = () => resolve();
     script.onerror = () => {
       paystackScriptPromise = null;
@@ -76,6 +76,7 @@ export default function Checkout() {
   const [promoSettings, setPromoSettings] = useState(null);
   const [isFirstOrder, setIsFirstOrder] = useState(false);
   const [deliverySettings, setDeliverySettings] = useState(null);
+
   useEffect(() => {
     if (selectedLocation?.zone === 'island' || selectedLocation?.zone === 'mainland') {
       setZone(selectedLocation.zone);
@@ -129,20 +130,20 @@ export default function Checkout() {
   }, []);
 
   useEffect(() => {
-  (async () => {
-    try {
-      const me = await base44.auth.me();
-      if (!me?.id) return;
-      if (me.email) {
-        const paidRes = await base44.entities.Order.filter({
-          customer_email: me.email,
-          payment_status: 'Paid',
-        });
-        const paidList = Array.isArray(paidRes) ? paidRes : paidRes?.items || [];
-        setIsFirstOrder(paidList.length === 0);
-      } else {
-        setIsFirstOrder(true);
-      }
+    (async () => {
+      try {
+        const me = await base44.auth.me();
+        if (!me?.id) return;
+        if (me.email) {
+          const paidRes = await base44.entities.Order.filter({
+            customer_email: me.email,
+            payment_status: 'Paid',
+          });
+          const paidList = Array.isArray(paidRes) ? paidRes : paidRes?.items || [];
+          setIsFirstOrder(paidList.length === 0);
+        } else {
+          setIsFirstOrder(true);
+        }
         const profileAddrs = Array.isArray(me?.saved_addresses) ? me.saved_addresses : [];
         setSavedAddresses(
           profileAddrs.map((a) => ({
@@ -160,7 +161,6 @@ export default function Checkout() {
       } catch {}
     })();
   }, []);
-
   const firstOrderEligible = isFirstOrder && promoSettings?.first_order_enabled !== false;
   const firstOrderDiscount = firstOrderEligible ? (promoSettings?.first_order_discount || 500) : 0;
   const voucherDiscount = voucher
@@ -169,32 +169,62 @@ export default function Checkout() {
       : Math.round((total * (voucher.discount_percent || 0)) / 100)
     : 0;
   const appliedDiscount = Math.min(referralDiscount + voucherDiscount + firstOrderDiscount, total);
-    const livestockItems = items.filter((i) => i.is_livestock);
-  const hasLivestock = livestockItems.length > 0;
+
+  // Split regular groceries from live animals so each calculates delivery accurately
+  const livestockItems = items.filter((i) => i.is_livestock);
+  const regularItems = items.filter((i) => !i.is_livestock);
+
+  const regularSubtotal = regularItems.reduce(
+    (sum, i) => sum + Number(i.price || 0) * (i.quantity || 1),
+    0
+  );
+  const regularWeightKg = regularItems.reduce(
+    (sum, i) => sum + Number(i.weight_kg || 1) * (i.quantity || 1),
+    0
+  );
+
+  // Heavy-load surcharge for regular groceries based on total weight (in kg)
+  const heavyLoadFee =
+    regularItems.length === 0
+      ? 0
+      : regularWeightKg > 40
+      ? 3500
+      : regularWeightKg > 15
+      ? 1000
+      : 0;
+
+  const baseRegularDelivery =
+    regularItems.length > 0
+      ? getDeliveryFee({
+          subtotal: regularSubtotal,
+          zone,
+          isFirstOrder,
+          settings: deliverySettings,
+        }) + heavyLoadFee
+      : 0;
+
   const livestockDeliveryFee = livestockItems.reduce(
     (sum, i) => sum + Number(i.delivery_fee || 0) * (i.quantity || 1),
     0
   );
 
-  const standardDeliveryFee = getDeliveryFee({
-    subtotal: total,
-    zone,
-    isFirstOrder,
-    settings: deliverySettings,
-  });
-  const deliveryFee = hasLivestock ? livestockDeliveryFee : standardDeliveryFee;
-  const deliveryDiscountPercent = hasLivestock
-    ? 0
-    : getDeliveryDiscountPercent({ subtotal: total, isFirstOrder }, deliverySettings);
+  const deliveryFee = baseRegularDelivery + livestockDeliveryFee;
+  const deliveryDiscountPercent =
+    regularItems.length > 0
+      ? getDeliveryDiscountPercent({ subtotal: regularSubtotal, isFirstOrder }, deliverySettings)
+      : 0;
   const feeSettings = resolveDeliverySettings(deliverySettings);
-  const deliveryBase = hasLivestock
-    ? livestockDeliveryFee
-    : getDeliveryBase(total, zone, feeSettings);
-  const deliveryDiscount = hasLivestock ? 0 : deliveryBase - deliveryFee;
+  const regularDeliveryBase =
+    regularItems.length > 0
+      ? getDeliveryBase(regularSubtotal, zone, feeSettings) + heavyLoadFee
+      : 0;
+  const deliveryBase = regularDeliveryBase + livestockDeliveryFee;
+  const deliveryDiscount = regularDeliveryBase - baseRegularDelivery;
+
   const serviceFee = getServiceFee(total);
   const grandTotal = total - appliedDiscount + deliveryFee + serviceFee;
-  const meetsMinimumOrder = total >= MINIMUM_ORDER;
 
+  const meetsMinimumOrder = total >= MINIMUM_ORDER;
   const canPlace =
     meetsMinimumOrder &&
     name.trim() &&
@@ -231,6 +261,7 @@ export default function Checkout() {
     if (savedZone) setZone(savedZone);
     setLandmark(a.landmark || '');
   };
+
   const placeOrder = async () => {
     if (total < MINIMUM_ORDER) {
       alert('Ukart requires a minimum order of ₦5,000. Please add more items to your cart.');
@@ -244,7 +275,6 @@ export default function Checkout() {
       if (!me?.id) {
         throw new Error('Please sign in to place an order.');
       }
-
       const rawEmail = String(me.email || '').trim();
       const cleanPhone = String(phone || '').replace(/\D/g, '') || 'customer';
       const validCustomerEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawEmail)
@@ -253,9 +283,9 @@ export default function Checkout() {
 
       const orderItems = items.map((i) => {
         const packageId =
-          i.package_id || (String(i.id).startsWith('mealkit-') ? String(i.id).slice(8).split('-') : '');
+          i.package_id || (String(i.id).startsWith('mealkit-') ? String(i.id).slice(8).split('-')[0] : '');
         return {
-          product_id: packageId ? '' : i.product_id || (i.id || '').split('__'),
+          product_id: packageId ? '' : i.product_id || (i.id || '').split('__')[0],
           package_id: packageId || '',
           name: i.name || '',
           price: i.price || 0,
@@ -296,24 +326,20 @@ export default function Checkout() {
         referral_id: rewardRef ? rewardRef.id : null,
         referral_type: rewardRef ? rewardRef.type : null,
       };
-
       const callbackUrl = `${window.location.origin}/payment/callback`;
       const res = await base44.functions.invoke('process-paystack-payment', {
         action: 'initialize',
         checkoutData,
         callbackUrl,
       });
-
       if (!res?.ok || !res?.access_code) {
         throw new Error(res?.error || 'Could not start Paystack payment');
       }
-
       try {
         await loadPaystackScript();
       } catch {
         throw new Error('Could not load the Paystack payment popup. Please check your connection and try again.');
       }
-
       await new Promise((resolve) => {
         const handler = window.PaystackPop.setup({
           key: PAYSTACK_PUBLIC_KEY,
@@ -345,6 +371,7 @@ export default function Checkout() {
       alert(msg);
     }
   };
+
   if (items.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center p-8 text-center min-h-[60vh]">
@@ -463,7 +490,6 @@ export default function Checkout() {
           </div>
         </div>
       </div>
-
       <div className="uk-card p-4 space-y-4">
         <div>
           <label className={labelClass}>
@@ -608,7 +634,6 @@ export default function Checkout() {
         )}
         {voucherError && <p className="text-xs text-red-500 mt-1.5">{voucherError}</p>}
       </div>
-
       {/* Order summary */}
       <div className="uk-card p-4 space-y-2">
         <p className="text-sm font-bold text-foreground mb-1">Order Summary</p>
@@ -616,26 +641,60 @@ export default function Checkout() {
           <span className="text-muted-foreground">Subtotal</span>
           <span className="text-foreground font-medium">₦{total.toLocaleString()}</span>
         </div>
-        <div className="flex justify-between text-sm">
-          <span className="text-muted-foreground">
-            Delivery fee
-            {deliveryDiscount > 0 && (
-              <span className="block text-[11px] font-semibold text-retail">
-                {deliveryDiscountPercent}% splash discount
+
+        {/* Breakdown when cart contains both groceries and live animals */}
+        {livestockItems.length > 0 && regularItems.length > 0 ? (
+          <>
+            <div className="flex justify-between text-sm">
+              <span className="text-muted-foreground">
+                Grocery delivery {heavyLoadFee > 0 ? '(incl. heavy load)' : ''}
+                {deliveryDiscount > 0 && (
+                  <span className="block text-[11px] font-semibold text-retail">
+                    {deliveryDiscountPercent}% splash discount
+                  </span>
+                )}
               </span>
-            )}
-          </span>
-          <span className="text-right">
-            {deliveryDiscount > 0 && (
-              <span className="block text-[12px] text-muted-foreground line-through">
-                ₦{deliveryBase.toLocaleString()}
+              <span className="text-right">
+                {deliveryDiscount > 0 && (
+                  <span className="block text-[12px] text-muted-foreground line-through">
+                    ₦{regularDeliveryBase.toLocaleString()}
+                  </span>
+                )}
+                <span className="text-foreground font-medium">
+                  {baseRegularDelivery === 0 ? 'Free' : `₦${baseRegularDelivery.toLocaleString()}`}
+                </span>
               </span>
-            )}
-            <span className="text-foreground font-semibold">
-              {deliveryFee === 0 ? 'Free' : `₦${deliveryFee.toLocaleString()}`}
+            </div>
+            <div className="flex justify-between text-sm">
+              <span className="text-muted-foreground">Live animal delivery</span>
+              <span className="text-foreground font-medium">
+                ₦{livestockDeliveryFee.toLocaleString()}
+              </span>
+            </div>
+          </>
+        ) : (
+          <div className="flex justify-between text-sm">
+            <span className="text-muted-foreground">
+              Delivery fee {heavyLoadFee > 0 ? '(incl. heavy load)' : ''}
+              {deliveryDiscount > 0 && (
+                <span className="block text-[11px] font-semibold text-retail">
+                  {deliveryDiscountPercent}% splash discount
+                </span>
+              )}
             </span>
-          </span>
-        </div>
+            <span className="text-right">
+              {deliveryDiscount > 0 && (
+                <span className="block text-[12px] text-muted-foreground line-through">
+                  ₦{deliveryBase.toLocaleString()}
+                </span>
+              )}
+              <span className="text-foreground font-semibold">
+                {deliveryFee === 0 ? 'Free' : `₦${deliveryFee.toLocaleString()}`}
+              </span>
+            </span>
+          </div>
+        )}
+
         <div className="flex justify-between text-sm">
           <span className="text-muted-foreground">Service fee</span>
           <span className="text-foreground font-medium">₦{serviceFee.toLocaleString()}</span>
