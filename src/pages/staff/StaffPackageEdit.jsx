@@ -15,6 +15,7 @@ const BADGE_OPTIONS = ['Best Value', 'Popular', 'New', 'Family Favourite', 'Save
 const GROUP_OPTIONS = [
   { value: 'essentials', label: 'Grocery Package' },
   { value: 'meal_kits', label: 'Meal Kit' },
+  { value: 'livestock', label: 'Live Animals' },
 ];
 const STOCK_OPTIONS = [
   { value: 'in_stock', label: 'Available' },
@@ -31,33 +32,59 @@ export default function StaffPackageEdit() {
   const { user } = useAuth();
   const canManage = canAccessPage(user, 'packages');
   const { toast } = useToast();
-
   const [loading, setLoading] = useState(!isNew);
   const [saving, setSaving] = useState(false);
   const [showPreview, setShowPreview] = useState(false);
   const [showImageEditor, setShowImageEditor] = useState(false);
   const [allProducts, setAllProducts] = useState([]);
-
   const [form, setForm] = useState({
-    name: '', description: '', description_long: '', group: 'essentials',
-    badge: '', serves: '', delivery_time: '', active: true, featured: false,
-    display_order: 0, total_price: 0, original_total: 0, stock_status: 'in_stock',
-    image: '', image_zoom: 1, image_pos_x: 50, image_pos_y: 50, image_fit_mode: 'contain',
+    name: '',
+    description: '',
+    description_long: '',
+    group: 'essentials',
+    badge: '',
+    serves: '',
+    delivery_time: '',
+    delivery_fee: 0,
+    active: true,
+    featured: false,
+    display_order: 0,
+    total_price: 0,
+    original_total: 0,
+    stock_status: 'in_stock',
+    image: '',
+    image_zoom: 1,
+    image_pos_x: 50,
+    image_pos_y: 50,
+    image_fit_mode: 'contain',
     items: [],
   });
-
   useEffect(() => {
-    if (isNew) return;
+    if (isNew) {
+      base44.entities.Product.list().then(setAllProducts);
+      return;
+    }
     base44.entities.Package.get(id).then((pkg) => {
       setForm({
-        name: pkg.name || '', description: pkg.description || '',
-        description_long: pkg.description_long || '', group: pkg.group || 'essentials',
-        badge: pkg.badge || '', serves: pkg.serves || '', delivery_time: pkg.delivery_time || '',
-        active: pkg.active ?? true, featured: pkg.featured || false,
-        display_order: pkg.display_order || 0, total_price: pkg.total_price || 0,
-        original_total: pkg.original_total || 0, stock_status: pkg.stock_status || 'in_stock',
-        image: pkg.image || '', image_zoom: pkg.image_zoom || 1, image_pos_x: pkg.image_pos_x || 50,
-        image_pos_y: pkg.image_pos_y || 50, image_fit_mode: pkg.image_fit_mode || 'contain',
+        name: pkg.name || '',
+        description: pkg.description || '',
+        description_long: pkg.description_long || '',
+        group: pkg.group || 'essentials',
+        badge: pkg.badge || '',
+        serves: pkg.serves || '',
+        delivery_time: pkg.delivery_time || '',
+        delivery_fee: pkg.delivery_fee || 0,
+        active: pkg.active ?? true,
+        featured: pkg.featured || false,
+        display_order: pkg.display_order || 0,
+        total_price: pkg.total_price || 0,
+        original_total: pkg.original_total || 0,
+        stock_status: pkg.stock_status || 'in_stock',
+        image: pkg.image || '',
+        image_zoom: pkg.image_zoom || 1,
+        image_pos_x: pkg.image_pos_x || 50,
+        image_pos_y: pkg.image_pos_y || 50,
+        image_fit_mode: pkg.image_fit_mode || 'contain',
         items: pkg.items || [],
       });
       setLoading(false);
@@ -77,7 +104,10 @@ export default function StaffPackageEdit() {
   const savingsPercent = form.original_total > 0 ? Math.round((savings / form.original_total) * 100) : 0;
 
   const handleSave = async () => {
-    if (!form.name.trim()) { toast({ title: 'Name is required', variant: 'destructive' }); return; }
+    if (!form.name.trim()) {
+      toast({ title: 'Name is required', variant: 'destructive' });
+      return;
+    }
     setSaving(true);
     const data = {
       name: form.name.trim(),
@@ -86,6 +116,7 @@ export default function StaffPackageEdit() {
       group: form.group,
       total_price: form.total_price,
       original_total: form.original_total || null,
+      delivery_fee: form.group === 'livestock' ? (parseFloat(form.delivery_fee) || 0) : 0,
       item_count: form.items.filter((i) => i.active !== false).length,
       active: form.active,
       featured: form.featured,
@@ -109,7 +140,9 @@ export default function StaffPackageEdit() {
       }
       toast({ title: 'Package saved successfully' });
       navigate('/admin/packages');
-    } catch { toast({ title: 'Save failed', variant: 'destructive' }); }
+    } catch {
+      toast({ title: 'Save failed', variant: 'destructive' });
+    }
     setSaving(false);
   };
 
@@ -119,9 +152,10 @@ export default function StaffPackageEdit() {
       await staffWrite('Package', 'delete', id);
       toast({ title: 'Package deleted' });
       navigate('/admin/packages');
-    } catch { toast({ title: 'Delete failed', variant: 'destructive' }); }
+    } catch {
+      toast({ title: 'Delete failed', variant: 'destructive' });
+    }
   };
-
   if (loading) {
     return (
       <div className="flex justify-center p-8">
@@ -134,6 +168,7 @@ export default function StaffPackageEdit() {
     ? `${form.image_zoom * 100}%`
     : form.image_fit_mode === 'contain' ? 'contain' : 'cover';
   const previewPkg = { ...form, item_count: form.items.filter((i) => i.active !== false).length };
+  const isLivestock = form.group === 'livestock';
 
   return (
     <div className="px-4 pt-2 pb-24 max-w-3xl mx-auto">
@@ -144,15 +179,22 @@ export default function StaffPackageEdit() {
         >
           <ArrowLeft className="w-4 h-4" />
         </button>
-        <h1 className="text-xl font-bold text-foreground">{isNew ? 'New Package' : 'Edit Package'}</h1>
+        <h1 className="text-xl font-bold text-foreground">
+          {isNew ? (isLivestock ? 'New Live Animal' : 'New Package') : (isLivestock ? 'Edit Live Animal' : 'Edit Package')}
+        </h1>
       </div>
 
       <div className="space-y-4">
         {/* Basic Information */}
         <Section title="Basic Information">
-          <Input label="Package Name" value={form.name} onChange={(v) => update('name', v)} placeholder="e.g. Monthly Stock-up" />
+          <Input
+            label={isLivestock ? 'Animal Name' : 'Package Name'}
+            value={form.name}
+            onChange={(v) => update('name', v)}
+            placeholder={isLivestock ? 'e.g. Live Broiler Chicken / Full Goat / Cow' : 'e.g. Monthly Stock-up'}
+          />
           <TextArea label="Short Description" value={form.description} onChange={(v) => update('description', v)} placeholder="Brief description shown on cards..." />
-          <TextArea label="Full Description (optional)" value={form.description_long} onChange={(v) => update('description_long', v)} placeholder="Detailed description shown on package detail page..." rows={3} />
+          <TextArea label="Full Description (optional)" value={form.description_long} onChange={(v) => update('description_long', v)} placeholder="Detailed description shown on detail page..." rows={3} />
           <div className="grid grid-cols-2 gap-2">
             <SelectField label="Package Category" value={form.group} onChange={(v) => update('group', v)} options={GROUP_OPTIONS} />
             <SelectField label="Stock Status" value={form.stock_status} onChange={(v) => update('stock_status', v)} options={STOCK_OPTIONS} />
@@ -171,22 +213,41 @@ export default function StaffPackageEdit() {
                 {BADGE_OPTIONS.map((o) => <option key={o} value={o} />)}
               </datalist>
             </div>
-            <Input label="Servings / Household Size" value={form.serves} onChange={(v) => update('serves', v)} placeholder="e.g. 4-6 people" />
+            <Input
+              label={isLivestock ? 'Weight / Size Info (optional)' : 'Servings / Household Size'}
+              value={form.serves}
+              onChange={(v) => update('serves', v)}
+              placeholder={isLivestock ? 'e.g. 2.5kg – 3kg' : 'e.g. 4-6 people'}
+            />
           </div>
           <div className="grid grid-cols-2 gap-2">
             <Input label="Delivery Time" value={form.delivery_time} onChange={(v) => update('delivery_time', v)} placeholder="e.g. Same day" />
             <Input label="Display Order" type="number" value={form.display_order} onChange={(v) => update('display_order', parseInt(v) || 0)} />
           </div>
           <Toggle label="Active (visible to customers)" value={form.active} onChange={(v) => update('active', v)} />
-          <Toggle label="Featured Package" value={form.featured} onChange={(v) => update('featured', v)} />
+          <Toggle label="Featured" value={form.featured} onChange={(v) => update('featured', v)} />
         </Section>
 
         {/* Pricing */}
-        <Section title="Package Pricing">
+        <Section title={isLivestock ? 'Pricing & Delivery Fee' : 'Package Pricing'}>
           <div className="grid grid-cols-2 gap-2">
-            <Input label="Package Price (₦)" type="number" value={form.total_price} onChange={(v) => update('total_price', parseFloat(v) || 0)} />
-            <Input label="Original / Old Price (₦)" type="number" value={form.original_total} onChange={(v) => update('original_total', parseFloat(v) || 0)} />
+            <Input label="New / Selling Price (₦)" type="number" value={form.total_price} onChange={(v) => update('total_price', parseFloat(v) || 0)} />
+            <Input label="Old Price (₦)" type="number" value={form.original_total} onChange={(v) => update('original_total', parseFloat(v) || 0)} />
           </div>
+          {isLivestock && (
+            <div className="pt-1">
+              <Input
+                label="Custom Delivery Fee for this Animal (₦)"
+                type="number"
+                value={form.delivery_fee}
+                onChange={(v) => update('delivery_fee', parseFloat(v) || 0)}
+                placeholder="e.g. 3000"
+              />
+              <p className="text-[11px] text-muted-foreground mt-1">
+                Overrides standard store delivery fee at checkout with no delivery discounts applied.
+              </p>
+            </div>
+          )}
           {savings > 0 && form.original_total > 0 && (
             <div className="p-3 rounded-xl bg-[#2E7D32]/10 text-sm">
               <span className="font-bold text-[#2E7D32]">Save {formatNaira(savings)}</span>
@@ -194,7 +255,6 @@ export default function StaffPackageEdit() {
             </div>
           )}
         </Section>
-
         {/* Main Image */}
         <Section title="Main Image">
           {form.image ? (
@@ -242,10 +302,12 @@ export default function StaffPackageEdit() {
           )}
         </Section>
 
-        {/* What's Included */}
-        <Section title="What's Included">
-          <PackageItemEditor items={form.items} onChange={(v) => update('items', v)} products={allProducts} />
-        </Section>
+        {/* What's Included (optional for livestock) */}
+        {!isLivestock && (
+          <Section title="What's Included">
+            <PackageItemEditor items={form.items} onChange={(v) => update('items', v)} products={allProducts} />
+          </Section>
+        )}
       </div>
 
       {/* Action bar */}
