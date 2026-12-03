@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { base44 } from '@/api/base44Client';
-import { Check, Clock, Plus, ShoppingBag } from 'lucide-react';
+import { Check, Clock, Plus, ShoppingBag, Truck } from 'lucide-react';
 import { useCart } from '@/context/CartContext';
 import MealKitDetail from '@/components/package/MealKitDetail';
 import { Image } from '@/components/ui/image';
@@ -33,12 +33,12 @@ export default function PackageDetail() {
       <div className="p-8 text-center text-muted-foreground">Package not found</div>
     );
 
-  // Meal kits use the redesigned premium detail screen.
   if (pkg.group === 'meal_kits') {
     return <MealKitDetail pkg={pkg} />;
   }
 
-  // Essentials packages keep the existing layout.
+  const isLivestock = pkg.group === 'livestock';
+  const livestockDeliveryFee = Number(pkg.delivery_fee || 0);
   const totalPrice = pkg.total_price ?? pkg.starting_price ?? 0;
   const originalTotal = pkg.original_total ?? 0;
   const itemCount = pkg.item_count ?? pkg.items?.length ?? 0;
@@ -51,7 +51,7 @@ export default function PackageDetail() {
           src={pkg.image}
           alt={pkg.name}
           className="w-full h-56"
-          fittingType="fill"
+          fittingType="contain"
         />
       </div>
 
@@ -79,6 +79,15 @@ export default function PackageDetail() {
           )}
           {savings > 0 && <span className="uk-meta-chip">Save ₦{savings.toLocaleString()}</span>}
         </div>
+
+        {isLivestock && (
+          <div className="mt-3 p-2.5 rounded-xl bg-amber-50 border border-amber-200 flex items-center gap-2 text-xs text-amber-900 font-medium">
+            <Truck className="w-4 h-4 text-amber-700 shrink-0" />
+            <span>
+              Dedicated Livestock Delivery Fee: <strong>₦{livestockDeliveryFee.toLocaleString()}</strong> (no delivery discount applies)
+            </span>
+          </div>
+        )}
       </div>
 
       {pkg.items?.length > 0 && (
@@ -143,16 +152,19 @@ export default function PackageDetail() {
           onClick={() => {
             addItem({
               id: `package-${pkg.id}`,
+              package_id: pkg.id,
               name: pkg.name,
               price: totalPrice,
               image: pkg.image,
-              unit: `${itemCount} items`,
+              unit: isLivestock ? '1 live animal' : `${itemCount} items`,
+              is_livestock: isLivestock,
+              delivery_fee: isLivestock ? livestockDeliveryFee : 0,
             });
             navigate('/cart');
           }}
           className="uk-btn"
         >
-          <ShoppingBag className="w-4 h-4" /> Add package to cart
+          <ShoppingBag className="w-4 h-4" /> {isLivestock ? 'Add to cart' : 'Add package to cart'}
         </button>
       </div>
     </div>
