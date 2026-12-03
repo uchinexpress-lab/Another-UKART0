@@ -111,15 +111,15 @@ export default function Home() {
         {isSectionVisible('deals', true) && (
           <WeeklyDeals products={weeklyDeals} />
         )}
+        <LivestockCarousel packages={packages} />
         {isSectionVisible('meal_kits', true) && <MealKitBanner />}
         {isSectionVisible('meal_kits', true) && (
           <PopularMealKits packages={packages} />
         )}
         <BestSellers products={bestSellers} />
-     {isSectionVisible('packages', true) && (
-       <PackageCarousel packages={packages} />
-     )}
-     <LivestockCarousel packages={packages} />
+        {isSectionVisible('packages', true) && (
+          <PackageCarousel packages={packages} />
+        )}
         {isSectionVisible('categories', true) && <FeaturedCategories />}
         {isSectionVisible('reviews', true) && (
           <CustomerReviews reviews={reviews} />
