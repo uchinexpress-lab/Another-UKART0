@@ -169,19 +169,28 @@ export default function Checkout() {
       : Math.round((total * (voucher.discount_percent || 0)) / 100)
     : 0;
   const appliedDiscount = Math.min(referralDiscount + voucherDiscount + firstOrderDiscount, total);
-  const deliveryFee = getDeliveryFee({
+    const livestockItems = items.filter((i) => i.is_livestock);
+  const hasLivestock = livestockItems.length > 0;
+  const livestockDeliveryFee = livestockItems.reduce(
+    (sum, i) => sum + Number(i.delivery_fee || 0) * (i.quantity || 1),
+    0
+  );
+
+  const standardDeliveryFee = getDeliveryFee({
     subtotal: total,
     zone,
     isFirstOrder,
     settings: deliverySettings,
   });
-  const deliveryDiscountPercent = getDeliveryDiscountPercent(
-    { subtotal: total, isFirstOrder },
-    deliverySettings
-  );
+  const deliveryFee = hasLivestock ? livestockDeliveryFee : standardDeliveryFee;
+  const deliveryDiscountPercent = hasLivestock
+    ? 0
+    : getDeliveryDiscountPercent({ subtotal: total, isFirstOrder }, deliverySettings);
   const feeSettings = resolveDeliverySettings(deliverySettings);
-  const deliveryBase = getDeliveryBase(total, zone, feeSettings);
-  const deliveryDiscount = deliveryBase - deliveryFee;
+  const deliveryBase = hasLivestock
+    ? livestockDeliveryFee
+    : getDeliveryBase(total, zone, feeSettings);
+  const deliveryDiscount = hasLivestock ? 0 : deliveryBase - deliveryFee;
   const serviceFee = getServiceFee(total);
   const grandTotal = total - appliedDiscount + deliveryFee + serviceFee;
   const meetsMinimumOrder = total >= MINIMUM_ORDER;
