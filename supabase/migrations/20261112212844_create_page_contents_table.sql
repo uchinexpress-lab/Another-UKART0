@@ -277,7 +277,7 @@ INSERT INTO page_contents (page_key, page_label, content, sections) VALUES
     'faq_title', 'Frequently Asked Questions',
     'contact_title', 'Contact Us',
     'contact_email', 'support@ukartapp.com',
-    'contact_phone', '+234 800 UKART',
+    'contact_phone', '+234 906 738 4517',
     'new_ticket_button', 'Submit a Ticket',
     'tickets_link', 'View My Tickets'
   ), jsonb_build_object(
