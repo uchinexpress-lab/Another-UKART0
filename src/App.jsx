@@ -147,6 +147,8 @@ const AuthenticatedApp = () => {
               <Route path="/tickets" element={<GuestGate><SupportTickets /></GuestGate>} />
 
               <Route path="/about" element={<About />} />
+            <Route path="/privacy" element={<Privacy />} />
+<Route path="/terms" element={<Terms />} />
               <Route path="/settings" element={<GuestGate><SettingsPage /></GuestGate>} />
               <Route path="/account" element={<GuestGate><Account /></GuestGate>} />
           </Route>
