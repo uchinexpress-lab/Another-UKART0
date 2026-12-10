@@ -53,6 +53,7 @@ const SupportTickets = lazy(() => import('@/pages/SupportTickets'));
 const About = lazy(() => import('@/pages/About'));
 const Privacy = lazy(() => import('@/pages/Privacy'));
 const Terms = lazy(() => import('@/pages/Terms'));
+const DeleteAccount = lazy(() => import('@/pages/DeleteAccount'));
 const SettingsPage = lazy(() => import('@/pages/Settings'));
 const Account = lazy(() => import('@/pages/Account'));
 import RiderApp from '@/RiderApp';
