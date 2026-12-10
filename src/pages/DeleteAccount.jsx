@@ -124,7 +124,7 @@ export default function DeleteAccount() {
         <p className="text-xs text-muted-foreground pt-2 border-t border-border">
           Prefer email? Send a request directly from your registered email address to{' '}
           <a href="mailto:support@ukart.ng" className="text-[#2E7D32] font-medium hover:underline">
-            support@ukart.ng
+            support@ukartapp.com
           </a>{' '}
           with the subject <strong>"Delete My Account"</strong>.
         </p>
