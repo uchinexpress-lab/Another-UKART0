@@ -271,7 +271,7 @@ export default function About() {
   const description = getField('description',
     'UKART is a household shopping platform making it easier for Nigerian households to access groceries and everyday essentials without the market wahala. We help customers access fresh groceries, food essentials and thoughtfully curated meal kits without the stress of visiting multiple markets or spending hours sourcing ingredients. From individual grocery purchases to ready-made grocery packages for students, busy professionals and families, Ukart makes it easier to shop according to your needs and budget. Ukart currently serves customers across selected locations in Lagos, Nigeria. Through our market-sourcing network, we work with vendors and local suppliers to source fresh produce, proteins, grains, tubers and other household food essentials. Our meal kits and grocery packages bring selected ingredients together, helping customers save time and simplify meal preparation. With convenient ordering and coordinated delivery, Ukart brings the market closer to your doorstep.'
   );
-  const contactEmail = getField('contact_email', 'support@ukart.ng');
+  const contactEmail = getField('contact_email', 'support@ukartapp.com');
   const contactAddress = getField('contact_address', 'Lagos, Nigeria');
 
   return (
