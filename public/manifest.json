@@ -1,7 +1,7 @@
 {
   "name": "Ukart — Fresh Groceries in 30 Mins",
   "short_name": "Ukart",
-  "description": "Order fresh groceries & essentials across Ajah and Lagos Island in 30 minutes.",
+  "description": "Order fresh groceries &amp; essentials across Ajah and Lagos Island in 30 minutes.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
