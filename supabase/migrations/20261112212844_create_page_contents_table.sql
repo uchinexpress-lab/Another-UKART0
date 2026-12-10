@@ -131,7 +131,7 @@ INSERT INTO page_contents (page_key, page_label, content, sections) VALUES
     'packages_subtitle', 'Save more with our pre-built bundles',
     'footer_text', 'Ukart — Fresh groceries delivered across Nigeria',
     'footer_contact', 'support@ukartapp.com',
-    'footer_phone', '+234 800 UKART',
+    'footer_phone', '+234 906 738 4517',
     'footer_address', 'Lagos, Nigeria'
   ), jsonb_build_object(
     'hero', true,
