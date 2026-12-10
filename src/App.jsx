@@ -50,6 +50,7 @@ const Notifications = lazy(() => import('@/pages/Notifications'));
 const HelpSupport = lazy(() => import('@/pages/HelpSupport'));
 const SupportTickets = lazy(() => import('@/pages/SupportTickets'));
 
+const About = lazy(() => import('@/pages/About'));
 const Privacy = lazy(() => import('@/pages/Privacy'));
 const Terms = lazy(() => import('@/pages/Terms'));
 const SettingsPage = lazy(() => import('@/pages/Settings'));
