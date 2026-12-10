@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Leaf, Truck, Shield } from 'lucide-react';
 import { Image } from '@/components/ui/image';
 import { usePageContent } from '@/lib/usePageContent';
@@ -342,6 +343,14 @@ export default function About() {
 
       <div>
         <h2 className="text-xs font-bold text-gray-400 uppercase mb-2 px-1">Legal</h2>
+        <div className="flex gap-3 mb-2 px-1">
+  <Link to="/terms" className="text-xs font-medium text-[#2E7D32] hover:underline">
+    View Full Terms & Conditions →
+  </Link>
+  <Link to="/privacy" className="text-xs font-medium text-[#2E7D32] hover:underline">
+    View Full Privacy Policy →
+  </Link>
+</div>
         <Accordion type="single" collapsible className="bg-card rounded-2xl border border-border px-4">
           <AccordionItem value="terms" className="border-b border-gray-50 last:border-0">
             <AccordionTrigger className="text-sm font-semibold text-foreground text-left py-4">
