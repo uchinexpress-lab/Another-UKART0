@@ -152,7 +152,7 @@ INSERT INTO page_contents (page_key, page_label, content, sections) VALUES
     'mission_text', 'To make quality groceries accessible to every Nigerian household through technology, fair pricing, and reliable delivery.',
     'vision_title', 'Our Vision',
     'vision_text', 'To be Africa''s most trusted grocery delivery platform, empowering communities with fresh, affordable food.',
-    'contact_email', 'support@ukart.ng',
+    'contact_email', 'support@ukartapp.com',
     'contact_phone', '+234 800 UKART',
     'contact_address', 'Lagos, Nigeria'
   ), jsonb_build_object(
