@@ -276,7 +276,7 @@ INSERT INTO page_contents (page_key, page_label, content, sections) VALUES
     'subtitle', 'We''re here to help you with any questions or issues',
     'faq_title', 'Frequently Asked Questions',
     'contact_title', 'Contact Us',
-    'contact_email', 'support@ukart.ng',
+    'contact_email', 'support@ukartapp.com',
     'contact_phone', '+234 800 UKART',
     'new_ticket_button', 'Submit a Ticket',
     'tickets_link', 'View My Tickets'
