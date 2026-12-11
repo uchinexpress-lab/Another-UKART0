@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "com.ukartapp.twa",
+        "sha256_cert_fingerprints": ["85:50:DC:70:D4:8E:55:51:32:02:07:91:D6:A1:52:29:6D:CF:F3:69:76:75:3D:2A:84:E7:17:82:B7:85:96:D5"]
+      }
+    }]
