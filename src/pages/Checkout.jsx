@@ -66,7 +66,6 @@ function extractItemWeightKg(item) {
   if (gramMatch) return parseFloat(gramMatch[1]) / 1000;
   return 1;
 }
-
 export default function Checkout() {
   const { items, total, clearCart } = useCart();
   const navigate = useNavigate();
@@ -77,7 +76,7 @@ export default function Checkout() {
   const [address, setAddress] = useState('');
   const [coords, setCoords] = useState({ lat: null, lng: null });
   const [landmark, setLandmark] = useState('');
-  const [zone, setZone] = useState(selectedLocation?.zone || 'mainland');
+  const [zone, setZone] = useState(selectedLocation?.zone || 'island');
   const [placing, setPlacing] = useState(false);
   const [referralDiscount, setReferralDiscount] = useState(0);
   const [rewardRef, setRewardRef] = useState(null);
@@ -185,7 +184,6 @@ export default function Checkout() {
   // Split regular groceries from live animals so each calculates delivery accurately
   const livestockItems = items.filter((i) => i.is_livestock);
   const regularItems = items.filter((i) => !i.is_livestock);
-
   const regularSubtotal = regularItems.reduce(
     (sum, i) => sum + Number(i.price || 0) * (i.quantity || 1),
     0
@@ -200,27 +198,11 @@ export default function Checkout() {
     regularItems.length === 0
       ? 0
       : regularWeightKg > 40
-      ? 3500
+      ? 1500
       : regularWeightKg > 15
-      ? 1000
+      ? 500
       : 0;
 
-  const baseRegularDelivery =
-    regularItems.length > 0
-      ? getDeliveryFee({
-          subtotal: regularSubtotal,
-          zone,
-          isFirstOrder,
-          settings: deliverySettings,
-        }) + heavyLoadFee
-      : 0;
-
-  const livestockDeliveryFee = livestockItems.reduce(
-    (sum, i) => sum + Number(i.delivery_fee || 0) * (i.quantity || 1),
-    0
-  );
-
-  const deliveryFee = baseRegularDelivery + livestockDeliveryFee;
   const deliveryDiscountPercent =
     regularItems.length > 0
       ? getDeliveryDiscountPercent({ subtotal: regularSubtotal, isFirstOrder }, deliverySettings)
@@ -230,9 +212,18 @@ export default function Checkout() {
     regularItems.length > 0
       ? getDeliveryBase(regularSubtotal, zone, feeSettings) + heavyLoadFee
       : 0;
+  const baseRegularDelivery =
+    regularItems.length > 0
+      ? Math.round(regularDeliveryBase * (1 - deliveryDiscountPercent / 100))
+      : 0;
+
+  const livestockDeliveryFee = livestockItems.reduce(
+    (sum, i) => sum + Number(i.delivery_fee || 0) * (i.quantity || 1),
+    0
+  );
+  const deliveryFee = baseRegularDelivery + livestockDeliveryFee;
   const deliveryBase = regularDeliveryBase + livestockDeliveryFee;
   const deliveryDiscount = regularDeliveryBase - baseRegularDelivery;
-
   const serviceFee = getServiceFee(total);
   const grandTotal = total - appliedDiscount + deliveryFee + serviceFee;
 
@@ -245,7 +236,6 @@ export default function Checkout() {
     address.trim() &&
     landmark.trim() &&
     !placing;
-
   const applyVoucher = async () => {
     setVoucherError('');
     if (!voucherCode.trim()) return;
@@ -338,6 +328,7 @@ export default function Checkout() {
         referral_id: rewardRef ? rewardRef.id : null,
         referral_type: rewardRef ? rewardRef.type : null,
       };
+
       const callbackUrl = `${window.location.origin}/payment/callback`;
       const res = await base44.functions.invoke('process-paystack-payment', {
         action: 'initialize',
@@ -347,11 +338,13 @@ export default function Checkout() {
       if (!res?.ok || !res?.access_code) {
         throw new Error(res?.error || 'Could not start Paystack payment');
       }
+
       try {
         await loadPaystackScript();
       } catch {
         throw new Error('Could not load the Paystack payment popup. Please check your connection and try again.');
       }
+
       await new Promise((resolve) => {
         const handler = window.PaystackPop.setup({
           key: PAYSTACK_PUBLIC_KEY,
@@ -383,7 +376,6 @@ export default function Checkout() {
       alert(msg);
     }
   };
-
   if (items.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center p-8 text-center min-h-[60vh]">
@@ -502,6 +494,7 @@ export default function Checkout() {
           </div>
         </div>
       </div>
+
       <div className="uk-card p-4 space-y-4">
         <div>
           <label className={labelClass}>
@@ -583,7 +576,6 @@ export default function Checkout() {
           />
         </div>
       </div>
-
       {/* 2. Payment */}
       <p className="uk-section-label mb-2 mt-5">2. Payment</p>
       <div className="uk-card p-4 mb-4">
@@ -646,6 +638,7 @@ export default function Checkout() {
         )}
         {voucherError && <p className="text-xs text-red-500 mt-1.5">{voucherError}</p>}
       </div>
+
       {/* Order summary */}
       <div className="uk-card p-4 space-y-2">
         <p className="text-sm font-bold text-foreground mb-1">Order Summary</p>
