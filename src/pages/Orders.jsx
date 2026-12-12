@@ -178,7 +178,7 @@ export default function Orders() {
     try {
       const me = await base44.auth.me();
       if (me?.id) {
-        setUserId(me.id);
+        setUserId(me.email || me.id);
         window.OneSignalDeferred = window.OneSignalDeferred || [];
         window.OneSignalDeferred.push(async function (OneSignal) {
           try {
