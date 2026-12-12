@@ -12,12 +12,12 @@ import {
   ShoppingBag,
   Truck,
   RotateCw,
+  Bell,
 } from 'lucide-react';
 import PullToRefresh from '@/components/home/PullToRefresh';
 
 const ACTIVE = ['new', 'processing', 'ready', 'on_the_way'];
 const ACTIVE_STEP_INDEX = { new: 0, processing: 1, ready: 2, on_the_way: 3 };
-
 const TABS = [
   { key: 'active', label: 'Active' },
   { key: 'delivered', label: 'Delivered' },
@@ -68,9 +68,44 @@ export default function Orders() {
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState('active');
   const [payingId, setPayingId] = useState(null);
+  const [userId, setUserId] = useState(null);
+  const [pushSubscribed, setPushSubscribed] = useState(true);
   const { addItems } = useCart();
   const navigate = useNavigate();
 
+  useEffect(() => {
+    window.OneSignalDeferred = window.OneSignalDeferred || [];
+    window.OneSignalDeferred.push(async function (OneSignal) {
+      try {
+        const optedIn = Boolean(OneSignal.User?.PushSubscription?.optedIn);
+        setPushSubscribed(optedIn);
+      } catch {
+        setPushSubscribed(false);
+      }
+    });
+  }, []);
+
+  const enableNotifications = () => {
+    window.OneSignalDeferred = window.OneSignalDeferred || [];
+    window.OneSignalDeferred.push(async function (OneSignal) {
+      try {
+        await OneSignal.Notifications.requestPermission();
+        if (userId) {
+          await OneSignal.login(String(userId));
+        }
+        const optedIn = Boolean(OneSignal.User?.PushSubscription?.optedIn);
+        setPushSubscribed(optedIn);
+        if (optedIn) {
+          toast({ title: 'Order notifications enabled!' });
+        }
+      } catch {
+        toast({
+          title: 'Notifications blocked',
+          description: 'Please allow notifications in your browser or phone settings.',
+        });
+      }
+    });
+  };
   const payNow = async (e, order) => {
     e.preventDefault();
     e.stopPropagation();
@@ -87,7 +122,7 @@ export default function Orders() {
         try {
           await new Promise((resolve, reject) => {
             const s = document.createElement('script');
-            s.src = 'https://js.paystack.co/v1/inline.js';
+            s.src = 'https://' + 'js.paystack.co/v1/inline.js';
             s.onload = () => resolve();
             s.onerror = () => reject(new Error('Could not load Paystack'));
             document.head.appendChild(s);
@@ -97,7 +132,9 @@ export default function Orders() {
           const handler = window.PaystackPop.setup({
             key: PAYSTACK_KEY,
             access_code: res.access_code,
-            onClose: () => { setPayingId(null); },
+            onClose: () => {
+              setPayingId(null);
+            },
             callback: (resp) => {
               const ref = resp.reference || res.reference;
               window.location.href = `${window.location.origin}/payment/callback?reference=${encodeURIComponent(ref)}`;
@@ -107,7 +144,6 @@ export default function Orders() {
           return;
         }
       }
-      // Fallback: redirect to hosted checkout if popup unavailable.
       if (res?.ok && res?.authorization_url) {
         window.location.href = res.authorization_url;
         return;
@@ -141,6 +177,17 @@ export default function Orders() {
   const loadOrders = async () => {
     try {
       const me = await base44.auth.me();
+      if (me?.id) {
+        setUserId(me.id);
+        window.OneSignalDeferred = window.OneSignalDeferred || [];
+        window.OneSignalDeferred.push(async function (OneSignal) {
+          try {
+            if (OneSignal.User?.PushSubscription?.optedIn) {
+              await OneSignal.login(String(me.id));
+            }
+          } catch {}
+        });
+      }
       const result = await base44.entities.Order.filter(
         { customer_email: me?.email || '' },
         { sort: '-created_date', limit: 100 }
@@ -155,7 +202,6 @@ export default function Orders() {
   }, []);
 
   const filtered = orders.filter((o) => {
-    // An abandoned checkout lives in the cart, never as a pending order.
     if (o.payment_status === 'Abandoned') return false;
     if (tab === 'active') return ACTIVE.includes(o.status);
     if (tab === 'delivered') return o.status === 'delivered';
@@ -164,125 +210,143 @@ export default function Orders() {
 
   return (
     <PullToRefresh onRefresh={loadOrders}>
-    <div className="uk-page">
-      <div className="uk-tabs mb-4">
-        {TABS.map((t) => (
-          <button
-            key={t.key}
-            onClick={() => setTab(t.key)}
-            className={`uk-tab ${tab === t.key ? 'uk-tab-active' : ''}`}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
-
-      {loading ? (
-        <div className="flex justify-center py-16">
-          <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
-        </div>
-      ) : filtered.length === 0 ? (
-        <div className="text-center py-14">
-          <ShoppingBag className="w-9 h-9 text-muted-foreground/40 mx-auto mb-2.5" />
-          <p className="uk-sub">No {tab} orders yet.</p>
-          <Link
-            to="/"
-            className="inline-block mt-3.5 bg-retail text-retail-foreground text-[13px] font-bold px-5 py-2.5 rounded-lg"
-          >
-            Start Shopping
-          </Link>
-        </div>
-      ) : (
-        <div className="space-y-3">
-          {filtered.map((o) => {
-            const isActive = ACTIVE.includes(o.status);
-            const stepIdx = ACTIVE_STEP_INDEX[o.status] ?? -1;
-            const progressPct = stepIdx >= 0 ? ((stepIdx + 1) / 5) * 100 : 100;
-            return (
-              <div key={o.id} className="uk-card px-3.5 py-3">
-                <Link
-                  to={isActive && o.payment_status === 'Paid' ? `/track?id=${o.id}` : `/orders/${o.id}`}
-                  className="block active:opacity-70 transition-opacity"
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <p className="text-[13px] font-bold text-foreground truncate">{o.order_number}</p>
-                      <p className="uk-list-sub">
-                        {formatDate(o.created_date)} · {(o.items?.length || 0)} item
-                        {(o.items?.length || 0) === 1 ? '' : 's'}
-                      </p>
-                    </div>
-                    <StatusBadge status={o.status} />
-                  </div>
-
-                  <div className="flex items-end justify-between gap-2 mt-2.5">
-                    <div>
-                      <p className="text-[15px] font-bold text-foreground">
-                        ₦{(o.total || 0).toLocaleString()}
-                      </p>
-                      <p
-                        className={`flex items-center gap-1 text-[11px] font-medium ${
-                          o.payment_status === 'Paid'
-                            ? 'text-retail'
-                            : o.payment_status === 'Failed'
-                            ? 'text-red-600'
-                            : 'text-amber-600'
-                        }`}
-                      >
-                        <span className="w-1.5 h-1.5 rounded-full bg-current" />
-                        Payment {o.payment_status === 'Paid' ? 'Successful' : o.payment_status || 'Pending'}
-                      </p>
-                    </div>
-
-                    {isActive ? (
-                      <span className="flex items-center gap-1 text-[11px] font-bold text-retail pb-0.5">
-                        Track Order <ChevronRight className="w-3.5 h-3.5" />
-                      </span>
-                    ) : (o.items?.length || 0) > 0 ? (
-                      <button
-                        onClick={(e) => reorder(e, o)}
-                        className="flex items-center gap-1.5 border border-retail text-retail text-[11px] font-bold px-3 py-1.5 rounded-lg active:scale-95 transition-transform"
-                      >
-                        <RotateCw className="w-3 h-3" /> Reorder
-                      </button>
-                    ) : (
-                      <span className="flex items-center gap-1 text-[11px] font-bold text-muted-foreground pb-0.5">
-                        Details <ChevronRight className="w-3.5 h-3.5" />
-                      </span>
-                    )}
-                  </div>
-
-                  {isActive && o.payment_status === 'Paid' && (
-                    <div className="mt-2.5">
-                      <div className="h-1 rounded-full bg-muted overflow-hidden">
-                        <div
-                          className="h-full rounded-full bg-retail transition-all duration-500"
-                          style={{ width: `${progressPct}%` }}
-                        />
-                      </div>
-                    </div>
-                  )}
-                </Link>
-
-                {o.payment_status !== 'Paid' && (
-                  <button
-                    onClick={(e) => payNow(e, o)}
-                    disabled={payingId === o.id}
-                    className="w-full mt-2.5 h-9 rounded-lg bg-retail text-retail-foreground text-[12px] font-bold disabled:opacity-50"
-                  >
-                    {payingId === o.id
-                      ? 'Starting…'
-                      : o.payment_status === 'Failed'
-                      ? 'Retry Payment'
-                      : 'Pay Now'}
-                  </button>
-                )}
+      <div className="uk-page">
+        {!pushSubscribed && (
+          <div className="uk-card p-3.5 mb-4 flex items-center justify-between gap-3 border-retail/20 bg-primary/5">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-8 h-8 rounded-full bg-retail/10 flex items-center justify-center shrink-0">
+                <Bell className="w-4 h-4 text-retail" />
               </div>
-            );
-          })}
+              <div className="min-w-0">
+                <p className="text-[12px] font-bold text-foreground">Get live order & rider updates</p>
+                <p className="text-[11px] text-muted-foreground truncate">
+                  Know the exact minute your market run arrives.
+                </p>
+              </div>
+            </div>
+            <button
+              onClick={enableNotifications}
+              className="shrink-0 bg-retail text-retail-foreground text-[11px] font-bold px-3 py-1.5 rounded-lg active:scale-95 transition-transform"
+            >
+              Enable
+            </button>
+          </div>
+        )}
+
+        <div className="uk-tabs mb-4">
+          {TABS.map((t) => (
+            <button
+              key={t.key}
+              onClick={() => setTab(t.key)}
+              className={`uk-tab ${tab === t.key ? 'uk-tab-active' : ''}`}
+            >
+              {t.label}
+            </button>
+          ))}
         </div>
-      )}
-    </div>
+
+        {loading ? (
+          <div className="flex justify-center py-16">
+            <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
+          </div>
+        ) : filtered.length === 0 ? (
+          <div className="text-center py-14">
+            <ShoppingBag className="w-9 h-9 text-muted-foreground/40 mx-auto mb-2.5" />
+            <p className="uk-sub">No {tab} orders yet.</p>
+            <Link
+              to="/"
+              className="inline-block mt-3.5 bg-retail text-retail-foreground text-[13px] font-bold px-5 py-2.5 rounded-lg"
+            >
+              Start Shopping
+            </Link>
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {filtered.map((o) => {
+              const isActive = ACTIVE.includes(o.status);
+              const stepIdx = ACTIVE_STEP_INDEX[o.status] ?? -1;
+              const progressPct = stepIdx >= 0 ? ((stepIdx + 1) / 5) * 100 : 100;
+              return (
+                <div key={o.id} className="uk-card px-3.5 py-3">
+                  <Link
+                    to={isActive && o.payment_status === 'Paid' ? `/track?id=${o.id}` : `/orders/${o.id}`}
+                    className="block active:opacity-70 transition-opacity"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="text-[13px] font-bold text-foreground truncate">{o.order_number}</p>
+                        <p className="uk-list-sub">
+                          {formatDate(o.created_date)} · {(o.items?.length || 0)} item
+                          {(o.items?.length || 0) === 1 ? '' : 's'}
+                        </p>
+                      </div>
+                      <StatusBadge status={o.status} />
+                    </div>
+                    <div className="flex items-end justify-between gap-2 mt-2.5">
+                      <div>
+                        <p className="text-[15px] font-bold text-foreground">
+                          ₦{(o.total || 0).toLocaleString()}
+                        </p>
+                        <p
+                          className={`flex items-center gap-1 text-[11px] font-medium ${
+                            o.payment_status === 'Paid'
+                              ? 'text-retail'
+                              : o.payment_status === 'Failed'
+                              ? 'text-red-600'
+                              : 'text-amber-600'
+                          }`}
+                        >
+                          <span className="w-1.5 h-1.5 rounded-full bg-current" />
+                          Payment {o.payment_status === 'Paid' ? 'Successful' : o.payment_status || 'Pending'}
+                        </p>
+                      </div>
+                      {isActive ? (
+                        <span className="flex items-center gap-1 text-[11px] font-bold text-retail pb-0.5">
+                          Track Order <ChevronRight className="w-3.5 h-3.5" />
+                        </span>
+                      ) : (o.items?.length || 0) > 0 ? (
+                        <button
+                          onClick={(e) => reorder(e, o)}
+                          className="flex items-center gap-1.5 border border-retail text-retail text-[11px] font-bold px-3 py-1.5 rounded-lg active:scale-95 transition-transform"
+                        >
+                          <RotateCw className="w-3 h-3" /> Reorder
+                        </button>
+                      ) : (
+                        <span className="flex items-center gap-1 text-[11px] font-bold text-muted-foreground pb-0.5">
+                          Details <ChevronRight className="w-3.5 h-3.5" />
+                        </span>
+                      )}
+                    </div>
+                    {isActive && o.payment_status === 'Paid' && (
+                      <div className="mt-2.5">
+                        <div className="h-1 rounded-full bg-muted overflow-hidden">
+                          <div
+                            className="h-full rounded-full bg-retail transition-all duration-500"
+                            style={{ width: `${progressPct}%` }}
+                          />
+                        </div>
+                      </div>
+                    )}
+                  </Link>
+                  {o.payment_status !== 'Paid' && (
+                    <button
+                      onClick={(e) => payNow(e, o)}
+                      disabled={payingId === o.id}
+                      className="w-full mt-2.5 h-9 rounded-lg bg-retail text-retail-foreground text-[12px] font-bold disabled:opacity-50"
+                    >
+                      {payingId === o.id
+                        ? 'Starting…'
+                        : o.payment_status === 'Failed'
+                        ? 'Retry Payment'
+                        : 'Pay Now'}
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
     </PullToRefresh>
   );
 }
