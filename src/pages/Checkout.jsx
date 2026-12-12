@@ -24,7 +24,7 @@ function loadPaystackScript() {
   if (window.PaystackPop) return Promise.resolve();
   paystackScriptPromise = new Promise((resolve, reject) => {
     const script = document.createElement('script');
-    script.src = 'https://paystack.co';
+        script.src = 'https://' + 'js.paystack.co/v1/inline.js';
     script.onload = () => resolve();
     script.onerror = () => {
       paystackScriptPromise = null;
