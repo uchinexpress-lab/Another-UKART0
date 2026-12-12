@@ -1,3 +1,5 @@
+importScripts('https://' + 'cdn.' + 'https://onesignal.com');
+
 self.addEventListener('install', (event) => {
   self.skipWaiting();
 });
