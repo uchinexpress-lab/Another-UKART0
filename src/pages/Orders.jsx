@@ -183,7 +183,7 @@ export default function Orders() {
         window.OneSignalDeferred.push(async function (OneSignal) {
           try {
             if (OneSignal.User?.PushSubscription?.optedIn) {
-              await OneSignal.login(String(me.id));
+              await OneSignal.login(String(me.email || me.id));
             }
           } catch {}
         });
