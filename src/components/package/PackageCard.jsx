@@ -1,7 +1,7 @@
 import React from 'react';
 import { motion } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
-import { ArrowRight, Package, Truck } from 'lucide-react';
+import { ArrowRight, Package, Truck, PiggyBank } from 'lucide-react';
 import { Image } from '@/components/ui/image';
 
 const badgeColors = {
@@ -74,32 +74,48 @@ export default function PackageCard({ pkg, className }) {
           )}
         </div>
 
-        <div className="flex items-center justify-between pt-2 border-t border-border/50">
-          <div>
-            <span className="text-[10px] text-gray-400 block leading-none">
-              {isLivestock ? 'Price' : 'Starting from'}
-            </span>
-            <div className="flex items-baseline gap-1.5 mt-0.5">
-              <span className="text-sm font-bold text-[#2E7D32]">
-                ₦{displayPrice.toLocaleString()}
+        <div className="pt-2 border-t border-border/50 space-y-2">
+          <div className="flex items-center justify-between">
+            <div>
+              <span className="text-[10px] text-gray-400 block leading-none">
+                {isLivestock ? 'Price' : 'Starting from'}
               </span>
-              {oldPrice > displayPrice && (
-                <span className="text-[11px] text-gray-400 line-through">
-                  ₦{oldPrice.toLocaleString()}
+              <div className="flex items-baseline gap-1.5 mt-0.5">
+                <span className="text-sm font-bold text-[#2E7D32]">
+                  ₦{displayPrice.toLocaleString()}
                 </span>
-              )}
+                {oldPrice > displayPrice && (
+                  <span className="text-[11px] text-gray-400 line-through">
+                    ₦{oldPrice.toLocaleString()}
+                  </span>
+                )}
+              </div>
             </div>
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                navigate(`/package/${pkg.id}`);
+              }}
+              className="flex items-center gap-1 bg-[#2E7D32] text-white text-[11px] font-semibold px-2.5 py-1.5 rounded-full hover:bg-[#1B5E20] transition-all active:scale-95"
+            >
+              View <ArrowRight className="w-3 h-3" />
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              navigate(`/package/${pkg.id}`);
-            }}
-            className="flex items-center gap-1 bg-[#2E7D32] text-white text-[11px] font-semibold px-2.5 py-1.5 rounded-full hover:bg-[#1B5E20] transition-all active:scale-95"
-          >
-            View <ArrowRight className="w-3 h-3" />
-          </button>
+
+          {!isLivestock && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                navigate(`/stock-up/new/${pkg.id}`);
+              }}
+              className="w-full flex items-center justify-center gap-1.5 bg-[#E8F5E9] text-[#1B5E20] border border-[#2E7D32]/25 text-[11px] font-bold py-1.5 rounded-xl hover:bg-[#C8E6C9] transition-all active:scale-95"
+            >
+              <PiggyBank className="w-3.5 h-3.5" />
+              Pay Small-Small (Stock-Up)
+            </button>
+          )}
         </div>
       </div>
     </motion.div>
