@@ -50,7 +50,6 @@ const err = (error) => {
 // ---------- entity adapter ----------
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const tablesWithImages = new Set(['products', 'packages', 'categories', 'banners']);
-
 async function removeOldStorageImage(url) {
   if (!url || typeof url !== 'string') return;
   const marker = '/storage/v1/object/public/app-media/';
@@ -61,7 +60,6 @@ async function removeOldStorageImage(url) {
     await supabase.storage.from('app-media').remove([filePath]).catch(() => {});
   }
 }
-
 function makeEntity(tableName) {
   return {
     async list(sort = '-created_date', limit) {
@@ -134,7 +132,6 @@ function makeEntity(tableName) {
       if (oldImage) await removeOldStorageImage(oldImage);
       return { success: true };
     },
-    // Live updates: re-fire a callback when any row in the table changes.
     subscribe(callback) {
       const channel = supabase
         .channel(`${tableName}_changes`)
@@ -147,7 +144,6 @@ function makeEntity(tableName) {
       return () => { supabase.removeChannel(channel); };
     },
     async aggregate({ query = {}, sum, count, avg, min, max, dateBucket, limit = 100 }) {
-      // Translate a simple group-by aggregate into a PostgREST select expression.
       const aggregates = [];
       if (sum) aggregates.push(`${sum}.sum()`);
       if (avg) aggregates.push(`${avg}.avg()`);
@@ -157,7 +153,6 @@ function makeEntity(tableName) {
       let selectFields = '*';
       if (dateBucket?.field) {
         const unit = dateBucket.unit || 'day';
-        // Truncate the timestamp to the requested bucket as an ISO string.
         const truncMap = { day: 'day', week: 'week', month: 'month', year: 'year', hour: 'hour' };
         const trunc = truncMap[unit] || 'day';
         selectFields = `${dateBucket.field}::date as bucket_date, ${aggregates.join(', ')}`;
@@ -168,7 +163,6 @@ function makeEntity(tableName) {
       if (limit) q = q.limit(limit);
       const { data, error } = await q;
       if (error) err(error);
-      // Group and reduce in JS — the dataset here is bounded (e.g. 31 days of orders).
       const groups = new Map();
       for (const row of data || []) {
         const key = dateBucket?.field
@@ -196,8 +190,6 @@ function makeEntity(tableName) {
   };
 }
 // ---------- auth adapter ----------
-// Maps Base44 auth calls onto Supabase Auth. Returns the profile row from
-// public.users (auto-created by the on_auth_user_created DB trigger).
 const mapAuthUser = (sessionUser, profile) => ({
   id: sessionUser.id,
   email: sessionUser.email,
@@ -213,6 +205,10 @@ const mapAuthUser = (sessionUser, profile) => ({
   saved_cards: profile?.saved_cards || [],
   notification_preferences: profile?.notification_preferences || {},
   language: profile?.language || 'en',
+  wallet_balance: Number(profile?.wallet_balance || 0),
+  dva_bank_name: profile?.dva_bank_name || null,
+  dva_account_number: profile?.dva_account_number || null,
+  dva_account_name: profile?.dva_account_name || null,
   deletion_requested: profile?.deletion_requested || false,
   created_date: profile?.created_date || sessionUser.created_at,
   updated_date: profile?.updated_date || sessionUser.updated_at,
@@ -262,13 +258,10 @@ const auth = {
       },
     });
     if (error) throw error;
-    // The DB trigger auto-creates the profile row.
     if (data.session?.user) {
       const profile = await fetchProfile(data.session.user.id);
       return { user: mapAuthUser(data.session.user, profile), needsVerification: !data.session };
     }
-    // Email confirmation is off in this project; a session should exist. If it
-    // does not (e.g. the provider required confirmation), report that.
     return { user: data.user ? mapAuthUser(data.user, null) : null, needsVerification: !data.session };
   },
   async loginViaEmailPassword(email, password) {
@@ -282,9 +275,7 @@ const auth = {
     const { error } = await supabase.auth.signInWithOAuth({ provider, options: { redirectTo } });
     if (error) throw error;
   },
-  async setToken() {
-    // Supabase JS manages tokens itself; kept for call-site compatibility.
-  },
+  async setToken() {},
   async logout() {
     await supabase.auth.signOut();
   },
@@ -319,7 +310,6 @@ const auth = {
     if (error) throw error;
     return { success: true };
   },
-  // Fired by the SDK before; Supabase handles redirects natively.
   async redirectToLogin(returnTo) {
     window.location.href = `/login${returnTo ? `?return_to=${encodeURIComponent(returnTo)}` : ''}`;
   },
@@ -352,11 +342,9 @@ async function compressImageToWebP(file, maxWidth = 900, quality = 0.78) {
   if (!file || !file.type?.startsWith('image/') || file.type === 'image/gif') {
     return file;
   }
-
   return new Promise((resolve) => {
     const img = new window.Image();
     const objectUrl = URL.createObjectURL(file);
-
     img.onload = () => {
       URL.revokeObjectURL(objectUrl);
       let { width, height } = img;
@@ -364,13 +352,11 @@ async function compressImageToWebP(file, maxWidth = 900, quality = 0.78) {
         height = Math.round((height * maxWidth) / width);
         width = maxWidth;
       }
-
       const canvas = document.createElement('canvas');
       canvas.width = width;
       canvas.height = height;
       const ctx = canvas.getContext('2d');
       ctx.drawImage(img, 0, 0, width, height);
-
       canvas.toBlob(
         (blob) => {
           if (!blob) {
@@ -384,16 +370,13 @@ async function compressImageToWebP(file, maxWidth = 900, quality = 0.78) {
         quality
       );
     };
-
     img.onerror = () => {
       URL.revokeObjectURL(objectUrl);
       resolve(file);
     };
-
     img.src = objectUrl;
   });
 }
-
 async function uploadToBucket(file, opts = {}) {
   const bucket = 'app-media';
   const processedFile = await compressImageToWebP(file);
@@ -446,6 +429,8 @@ const entityTables = {
   TicketMessage: 'ticket_messages',
   StaffAuditLog: 'staff_audit_logs',
   PageContent: 'page_contents',
+  StockUpPlan: 'stock_up_plans',
+  WalletTransaction: 'wallet_transactions',
 };
 const entities = Object.fromEntries(
   Object.entries(entityTables).map(([name, table]) => [name, makeEntity(table)])
