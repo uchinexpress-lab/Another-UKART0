@@ -126,6 +126,8 @@ const AuthenticatedApp = () => {
               <Route path="/" element={<Home />} />
               <Route path="/package/:id" element={<PackageDetail />} />
               <Route path="/packages" element={<Packages />} />
+            <Route path="/stock-up" element={<StockUpDashboard />} />
+             <Route path="/stock-up/new/:id" element={<StockUpNew />} />
               <Route path="/shop/:slug" element={<Shop />} />
               <Route path="/categories" element={<Categories />} />
               <Route path="/category/:id" element={<CategoryProducts />} />
