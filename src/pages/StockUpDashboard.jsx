@@ -79,8 +79,12 @@ export default function StockUpDashboard() {
           description: res?.message || 'You can still fund instantly via Paystack below.',
         });
       }
-    } catch {
-      toast({ title: 'Could not generate account right now', variant: 'destructive' });
+       } catch (err) {
+      toast({
+        title: 'Virtual account notice',
+        description: err?.message || 'Could not generate account right now.',
+        variant: 'destructive',
+      });
     }
     setCreatingDva(false);
   };
