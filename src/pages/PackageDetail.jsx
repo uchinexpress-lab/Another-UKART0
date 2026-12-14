@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { base44 } from '@/api/base44Client';
-import { Check, Clock, Plus, ShoppingBag, Truck } from 'lucide-react';
+import { Check, Clock, Plus, ShoppingBag, Truck, PiggyBank } from 'lucide-react';
 import { useCart } from '@/context/CartContext';
 import MealKitDetail from '@/components/package/MealKitDetail';
 import { Image } from '@/components/ui/image';
@@ -43,6 +43,20 @@ export default function PackageDetail() {
   const originalTotal = pkg.original_total ?? 0;
   const itemCount = pkg.item_count ?? pkg.items?.length ?? 0;
   const savings = originalTotal - totalPrice;
+
+  const handleBuyOnce = () => {
+    addItem({
+      id: `package-${pkg.id}`,
+      package_id: pkg.id,
+      name: pkg.name,
+      price: totalPrice,
+      image: pkg.image,
+      unit: isLivestock ? '1 live animal' : `${itemCount} items`,
+      is_livestock: isLivestock,
+      delivery_fee: isLivestock ? livestockDeliveryFee : 0,
+    });
+    navigate('/cart');
+  };
 
   return (
     <div className="pb-32">
@@ -148,24 +162,28 @@ export default function PackageDetail() {
         className="uk-cta"
         style={{ bottom: 0, paddingBottom: 'calc(env(safe-area-inset-bottom) + 12px)' }}
       >
-        <button
-          onClick={() => {
-            addItem({
-              id: `package-${pkg.id}`,
-              package_id: pkg.id,
-              name: pkg.name,
-              price: totalPrice,
-              image: pkg.image,
-              unit: isLivestock ? '1 live animal' : `${itemCount} items`,
-              is_livestock: isLivestock,
-              delivery_fee: isLivestock ? livestockDeliveryFee : 0,
-            });
-            navigate('/cart');
-          }}
-          className="uk-btn"
-        >
-          <ShoppingBag className="w-4 h-4" /> {isLivestock ? 'Add to cart' : 'Add package to cart'}
-        </button>
+        {isLivestock ? (
+          <button onClick={handleBuyOnce} className="uk-btn">
+            <ShoppingBag className="w-4 h-4" /> Add to cart
+          </button>
+        ) : (
+          <div className="grid grid-cols-2 gap-2.5 w-full">
+            <button
+              type="button"
+              onClick={handleBuyOnce}
+              className="uk-btn text-xs px-3"
+            >
+              <ShoppingBag className="w-4 h-4 shrink-0" /> Buy Once
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate(`/stock-up/new/${pkg.id}`)}
+              className="flex items-center justify-center gap-1.5 rounded-xl bg-[#E8F5E9] text-[#1B5E20] border border-[#2E7D32]/30 text-xs font-bold py-3 px-3 active:scale-95 transition-transform"
+            >
+              <PiggyBank className="w-4 h-4 shrink-0" /> Pay Small-Small
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );
