@@ -7,14 +7,15 @@ import FloatingCart from './FloatingCart';
 import BottomNav from './BottomNav';
 import LocationPrompt from '@/components/LocationPrompt';
 import InstallAppPrompt from '@/components/InstallAppPrompt';
-import MainlandComingSoon from '@/components/location/MainlandComingSoon';
+import StateComingSoon from '@/components/location/MainlandComingSoon';
 import { useLocation as useDeliveryLocation } from '@/context/LocationContext';
 import { TabNavProvider } from '@/context/TabNavContext';
 
 const TAB_ROUTES = ['/', '/packages', '/order', '/wishlist', '/profile'];
 
-const ALLOWED_ON_MAINLAND = [
+const ALLOWED_OUTSIDE_LAGOS = [
   '/profile',
+  '/stock-up',
   '/order',
   '/orders',
   '/track',
@@ -26,6 +27,8 @@ const ALLOWED_ON_MAINLAND = [
 ];
 
 function getPageTitle(pathname) {
+  if (pathname.startsWith('/stock-up/new/')) return 'Start Stock-Up Plan';
+  if (pathname.startsWith('/stock-up')) return 'My Stock-Up Plans';
   if (pathname.startsWith('/package/')) return 'Package Details';
   if (pathname.startsWith('/packages')) return 'Packages';
   if (pathname.startsWith('/categories')) return 'All Categories';
@@ -71,9 +74,9 @@ export default function Layout() {
   const outlet = useOutlet();
   const { location: deliveryLocation } = useDeliveryLocation();
 
-  const isBlockedMainland =
-    deliveryLocation?.zone === 'mainland' &&
-    !ALLOWED_ON_MAINLAND.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
+  const isBlockedOutsideLagos =
+    deliveryLocation?.zone === 'outside_lagos' &&
+    !ALLOWED_OUTSIDE_LAGOS.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
 
   // Keep-alive: cache each visited tab's outlet element so its state,
   // scroll height, and inputs persist across tab switches.
@@ -108,8 +111,8 @@ export default function Layout() {
           className={`flex-1 max-w-md mx-auto w-full ${isTab ? 'pb-24' : ''}`}
           style={{ paddingBottom: isTab ? 'calc(env(safe-area-inset-bottom) + 76px)' : undefined }}
         >
-          {isBlockedMainland ? (
-            <MainlandComingSoon />
+          {isBlockedOutsideLagos ? (
+            <StateComingSoon />
           ) : (
             <Suspense fallback={Fallback}>
               {/* Tab panels — cached outlets, kept alive (hidden when inactive) */}
@@ -133,7 +136,7 @@ export default function Layout() {
             </Suspense>
           )}
         </main>
-        {!isBlockedMainland && <FloatingCart />}
+        {!isBlockedOutsideLagos && <FloatingCart />}
         {isTab && <BottomNav />}
         <LocationPrompt />
         <InstallAppPrompt />
