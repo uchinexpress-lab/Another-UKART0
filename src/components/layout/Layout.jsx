@@ -7,7 +7,7 @@ import FloatingCart from './FloatingCart';
 import BottomNav from './BottomNav';
 import LocationPrompt from '@/components/LocationPrompt';
 import InstallAppPrompt from '@/components/InstallAppPrompt';
-import StateComingSoon from '@/components/location/MainlandComingSoon';
+import StateComingSoon from '@/components/location/StateComingSoon';
 import { useLocation as useDeliveryLocation } from '@/context/LocationContext';
 import { TabNavProvider } from '@/context/TabNavContext';
 
