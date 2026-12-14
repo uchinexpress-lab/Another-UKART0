@@ -6,7 +6,6 @@ import {
   User as UserIcon,
   Package,
   MapPin,
-  CreditCard,
   HelpCircle,
   Info,
   ChevronRight,
@@ -16,6 +15,11 @@ import {
   ChevronDown,
   Heart,
   LogOut,
+  Wallet,
+  Copy,
+  Check,
+  PiggyBank,
+  Plus,
 } from 'lucide-react';
 import SavedAddresses from '@/components/profile/SavedAddresses';
 import AdminEntry from '@/components/staff/AdminEntry';
@@ -85,12 +89,22 @@ export default function Profile() {
   const navigate = useNavigate();
   const [user, setUser] = useState(null);
   const [showAddresses, setShowAddresses] = useState(false);
+  const [copiedAcct, setCopiedAcct] = useState(false);
 
   useEffect(() => {
     base44.auth.me().then(setUser).catch(() => {});
   }, []);
 
   const isAdmin = user?.role === 'admin';
+  const walletBalance = Number(user?.wallet_balance || 0);
+
+  const copyAccountNumber = () => {
+    if (!user?.dva_account_number) return;
+    navigator.clipboard.writeText(user.dva_account_number);
+    setCopiedAcct(true);
+    toast({ title: 'Account number copied!' });
+    setTimeout(() => setCopiedAcct(false), 2000);
+  };
 
   const handleLogout = async () => {
     try {
@@ -101,6 +115,7 @@ export default function Profile() {
   };
 
   const accountItems = [
+    { icon: PiggyBank, label: 'My Stock-Up Plans (Pay Small-Small)', to: '/stock-up' },
     { icon: Package, label: 'My Orders', to: '/orders' },
     { icon: MapPin, label: 'Delivery Addresses', toggle: true },
     { icon: Heart, label: 'Wishlist', to: '/wishlist' },
@@ -112,7 +127,6 @@ export default function Profile() {
     { icon: Settings, label: 'Settings', to: '/settings' },
     { icon: Info, label: 'About Ukart', to: '/about' },
   ];
-
   return (
     <div className="uk-page space-y-5">
       {/* Profile header */}
@@ -143,6 +157,54 @@ export default function Profile() {
         </div>
         <ChevronRight className="w-4 h-4 text-muted-foreground" />
       </motion.button>
+
+      {/* Grocery Wallet & Virtual Account Card */}
+      <div className="rounded-2xl bg-gradient-to-br from-[#1B5E20] to-[#2E7D32] text-white p-4 shadow-sm space-y-3">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <div className="w-8 h-8 rounded-full bg-white/15 flex items-center justify-center">
+              <Wallet className="w-4 h-4 text-white" />
+            </div>
+            <div>
+              <p className="text-[11px] text-white/80 font-medium">Ukart Grocery Wallet</p>
+              <p className="text-xl font-extrabold tracking-tight">
+                ₦{walletBalance.toLocaleString()}
+              </p>
+            </div>
+          </div>
+          <button
+            onClick={() => navigate('/stock-up')}
+            className="flex items-center gap-1 bg-white text-[#1B5E20] text-xs font-bold px-3 py-2 rounded-xl active:scale-95 transition-transform"
+          >
+            <Plus className="w-3.5 h-3.5" /> Fund / Plans
+          </button>
+        </div>
+
+        {user?.dva_account_number ? (
+          <div className="bg-black/20 rounded-xl px-3 py-2.5 flex items-center justify-between gap-2">
+            <div className="min-w-0">
+              <p className="text-[10px] uppercase tracking-wider text-white/70 font-semibold">
+                {user.dva_bank_name || 'Virtual Account'} • Auto-Credits Wallet
+              </p>
+              <p className="text-sm font-bold tracking-wider truncate">
+                {user.dva_account_number}
+              </p>
+              <p className="text-[11px] text-white/80 truncate">{user.dva_account_name}</p>
+            </div>
+            <button
+              onClick={copyAccountNumber}
+              className="shrink-0 bg-white/15 hover:bg-white/25 p-2 rounded-lg active:scale-95 transition-transform"
+              title="Copy account number"
+            >
+              {copiedAcct ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
+            </button>
+          </div>
+        ) : (
+          <p className="text-[11px] text-white/85 bg-black/15 rounded-xl px-3 py-2">
+            Fund your wallet anytime or start a <strong>Pay Small-Small Stock-Up Plan</strong>—daily auto-debits keep your monthly groceries on track.
+          </p>
+        )}
+      </div>
 
       <AdminEntry />
       <ReferEarn />
