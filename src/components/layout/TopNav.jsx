@@ -104,7 +104,12 @@ export default function TopNav() {
   }, [firstName]);
 
   const areaDisplay = location?.area ?? 'your area';
-  const deliveryShort = location?.zone === 'island' ? '30 mins' : 'Same Day';
+const deliveryShort =
+  location?.zone === 'island'
+    ? '30-90 mins'
+    : location?.zone === 'outside_lagos'
+    ? 'Coming Soon'
+    : 'Next Day';
 
   const handleSearch = (e) => {
     e.preventDefault();
