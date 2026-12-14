@@ -726,11 +726,13 @@ export default function Checkout() {
         </div>
       </div>
 
-      {/* Same-day cutoff notice */}
+           {/* Zone-aware delivery timing notice */}
       <div className="uk-card p-3.5 mt-4 flex items-start gap-2.5">
         <Clock className="w-4 h-4 text-retail shrink-0 mt-0.5" />
         <p className="text-[12px] font-medium text-foreground">
-          Orders placed from 5pm will be delivered the next day.
+          {zone === 'mainland'
+            ? 'Lagos Mainland Next-Day Delivery: Orders placed today are batched and delivered tomorrow between 10am – 4pm.'
+            : 'Lagos Island Express: Delivered in minutes (orders placed from 5pm will be delivered the next day).'}
         </p>
       </div>
 
