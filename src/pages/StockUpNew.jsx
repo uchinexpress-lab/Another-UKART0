@@ -17,21 +17,9 @@ import {
 
 const PAYSTACK_PUBLIC_KEY = import.meta.env.VITE_PAYSTACK_PUBLIC_KEY || '';
 
-function defaultDeliveryDate() {
+function addDaysISO(days) {
   const d = new Date();
-  d.setDate(d.getDate() + 30);
-  return d.toISOString().split('T')[0];
-}
-
-function minDeliveryDate() {
-  const d = new Date();
-  d.setDate(d.getDate() + 7);
-  return d.toISOString().split('T')[0];
-}
-
-function maxDeliveryDate() {
-  const d = new Date();
-  d.setDate(d.getDate() + 45);
+  d.setDate(d.getDate() + days);
   return d.toISOString().split('T')[0];
 }
 
@@ -45,11 +33,12 @@ export default function StockUpNew() {
   const [submitting, setSubmitting] = useState(false);
 
   const [selectedSizeIdx, setSelectedSizeIdx] = useState(0);
+  const [durationMonths, setDurationMonths] = useState(1); // 1 or 2 months
+  const [frequency, setFrequency] = useState('daily'); // 'daily' | 'weekly'
   const [zone, setZone] = useState('island');
-  const [dailyAmount, setDailyAmount] = useState(1000);
   const [firstDeposit, setFirstDeposit] = useState(1000);
   const [autoDebit, setAutoDebit] = useState(true);
-  const [deliveryDate, setDeliveryDate] = useState(defaultDeliveryDate());
+  const [deliveryDate, setDeliveryDate] = useState(addDaysISO(30));
   const [address, setAddress] = useState('');
   const [landmark, setLandmark] = useState('');
   const [phone, setPhone] = useState('');
@@ -78,6 +67,29 @@ export default function StockUpNew() {
       setLoading(false);
     })();
   }, [id]);
+
+  // Calculate plan numbers before early returns so useEffect can sync default deposit
+  const sizes = Array.isArray(pkg?.sizes) && pkg.sizes.length > 0 ? pkg.sizes : null;
+  const activeSize = sizes ? sizes[selectedSizeIdx] || sizes[0] : null;
+  const packagePrice = Number(activeSize?.price ?? pkg?.starting_price ?? pkg?.total_price ?? 0);
+  const deliveryFee = getStockUpDeliveryFee(packagePrice);
+  const totalTarget = packagePrice + deliveryFee;
+
+  const totalDays = durationMonths === 2 ? 60 : 30;
+  const totalInstallments = frequency === 'weekly' ? (durationMonths === 2 ? 8 : 4) : totalDays;
+  const splitAmount = totalTarget > 0 ? Math.max(500, Math.ceil(totalTarget / totalInstallments)) : 1000;
+  const dailyEquivalent = frequency === 'weekly' ? Math.ceil(splitAmount / 7) : splitAmount;
+
+  useEffect(() => {
+    if (splitAmount >= 500) {
+      setFirstDeposit(splitAmount);
+    }
+  }, [splitAmount]);
+
+  const handleSelectMonths = (months) => {
+    setDurationMonths(months);
+    setDeliveryDate(addDaysISO(months === 2 ? 60 : 30));
+  };
   if (loading) {
     return (
       <div className="flex justify-center p-12">
@@ -97,13 +109,7 @@ export default function StockUpNew() {
     );
   }
 
-  const sizes = Array.isArray(pkg.sizes) && pkg.sizes.length > 0 ? pkg.sizes : null;
-  const activeSize = sizes ? sizes[selectedSizeIdx] || sizes[0] : null;
-  const packagePrice = Number(activeSize?.price ?? pkg.starting_price ?? pkg.total_price ?? 0);
-  const deliveryFee = getStockUpDeliveryFee(packagePrice);
-  const totalTarget = packagePrice + deliveryFee;
   const walletBalance = Number(user?.wallet_balance || 0);
-  const estimatedDays = dailyAmount > 0 ? Math.ceil(totalTarget / dailyAmount) : 30;
 
   const handleStartPlan = async (e) => {
     e.preventDefault();
@@ -128,8 +134,11 @@ export default function StockUpNew() {
     setSubmitting(true);
     try {
       const depositAmt = Math.min(Number(firstDeposit), totalTarget);
+      const lockUntil = new Date();
+      lockUntil.setDate(lockUntil.getDate() + totalDays);
+      const graceUntil = new Date();
+      graceUntil.setDate(graceUntil.getDate() + totalDays + 15);
 
-      // 1. Create the Stock-Up Plan in Supabase
       const createdPlan = await base44.entities.StockUpPlan.create({
         user_id: user.id,
         customer_email: user.email,
@@ -144,27 +153,27 @@ export default function StockUpNew() {
         delivery_fee: deliveryFee,
         total_target: totalTarget,
         amount_paid: useWalletForFirst ? depositAmt : 0,
-        daily_debit_amount: Number(dailyAmount) || 1000,
+        daily_debit_amount: dailyEquivalent,
         auto_debit_enabled: autoDebit,
         estimated_delivery_date: deliveryDate,
         delivery_address: address.trim(),
         landmark: landmark.trim(),
+        price_lock_until: lockUntil.toISOString(),
+        grace_until: graceUntil.toISOString(),
         status: 'active',
       });
 
       const planId = createdPlan?.id;
 
-      // 2A. If paying first deposit from Grocery Wallet
       if (useWalletForFirst) {
         await base44.entities.User.update(user.id, {
           wallet_balance: walletBalance - depositAmt,
         });
-        toast({ title: 'Stock-Up Plan started & price locked!' });
+        toast({ title: `Stock-Up Plan started (${durationMonths} month${durationMonths > 1 ? 's' : ''})!` });
         navigate('/stock-up');
         return;
       }
 
-      // 2B. Otherwise collect first deposit via Paystack popup
       const initRes = await base44.functions.invoke('stock-up-wallet', {
         action: 'initialize',
         amount: depositAmt,
@@ -203,7 +212,7 @@ export default function StockUpNew() {
             reference: resp.reference || initRes.reference,
             planId,
           });
-          toast({ title: 'First deposit confirmed! Package price locked for 30 days.' });
+          toast({ title: 'First deposit confirmed! Package price locked.' });
           navigate('/stock-up');
         },
       });
@@ -220,10 +229,10 @@ export default function StockUpNew() {
   return (
     <form onSubmit={handleStartPlan} className="uk-page space-y-4 pb-10">
       <Link
-        to="/packages"
+        to={`/package/${pkg.id}`}
         className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground"
       >
-        <ArrowLeft className="w-4 h-4" /> Back to Packages
+        <ArrowLeft className="w-4 h-4" /> Back to Package Details
       </Link>
 
       {/* Header Card */}
@@ -260,63 +269,77 @@ export default function StockUpNew() {
         )}
       </div>
 
-      {/* Upfront Price & Delivery Breakdown */}
-      <div className="uk-card p-4 space-y-2 bg-[#F1F8F1]/60 border-[#2E7D32]/20">
-        <div className="flex justify-between text-xs">
-          <span className="text-muted-foreground">Locked Package Price (30 Days)</span>
-          <span className="font-bold text-foreground">₦{packagePrice.toLocaleString()}</span>
-        </div>
-        <div className="flex justify-between text-xs">
-          <span className="text-muted-foreground flex items-center gap-1">
-            <Truck className="w-3.5 h-3.5 text-[#2E7D32]" /> Flat Delivery Fee (Upfront)
-          </span>
-          <span className="font-bold text-foreground">₦{deliveryFee.toLocaleString()}</span>
-        </div>
-        <div className="border-t border-border pt-2 flex justify-between items-center">
-          <span className="text-xs font-bold text-foreground">Total Stock-Up Target</span>
-          <span className="text-base font-extrabold text-[#2E7D32]">
-            ₦{totalTarget.toLocaleString()}
-          </span>
-        </div>
-        <p className="text-[11px] text-muted-foreground flex items-center gap-1.5 pt-1">
-          <ShieldCheck className="w-4 h-4 text-[#2E7D32] shrink-0" />
-          Price locked for 30 days + 15-day grace period. At Day 45, goods are delivered matching your paid balance.
-        </p>
-      </div>
-
-      {/* Daily Auto-Debit & Starting Deposit */}
-      <div className="uk-card p-4 space-y-3">
+      {/* Step 1: Duration (1 or 2 Months) & Frequency (Daily or Weekly) */}
+      <div className="uk-card p-4 space-y-3.5">
         <div>
           <label className="block text-[11px] font-bold uppercase text-muted-foreground mb-1.5">
-            Daily Auto-Debit Pace (From Grocery Wallet)
+            1. Choose Plan Duration (Max 2 Months)
           </label>
-          <div className="grid grid-cols-4 gap-2">
-            {[500, 1000, 2000, 5000].map((amt) => (
+          <div className="grid grid-cols-2 gap-2">
+            {[
+              { months: 1, label: '1 Month (30 Days)' },
+              { months: 2, label: '2 Months (60 Days)' },
+            ].map((opt) => (
               <button
                 type="button"
-                key={amt}
-                onClick={() => {
-                  setDailyAmount(amt);
-                  setFirstDeposit(amt);
-                }}
-                className={`py-2 rounded-xl text-xs font-bold border ${
-                  dailyAmount === amt
+                key={opt.months}
+                onClick={() => handleSelectMonths(opt.months)}
+                className={`py-2.5 rounded-xl text-xs font-bold border ${
+                  durationMonths === opt.months
                     ? 'bg-[#2E7D32] text-white border-[#2E7D32]'
                     : 'bg-background text-foreground border-border'
                 }`}
               >
-                ₦{amt.toLocaleString()}/day
+                {opt.label}
               </button>
             ))}
           </div>
-          <p className="text-[11px] text-muted-foreground mt-1.5">
-            At ₦{dailyAmount.toLocaleString()}/day, you will complete this basket in ~{estimatedDays} days.
+        </div>
+
+        <div>
+          <label className="block text-[11px] font-bold uppercase text-muted-foreground mb-1.5">
+            2. How Do You Want to Pay?
+          </label>
+          <div className="grid grid-cols-2 gap-2">
+            {[
+              { key: 'daily', label: `Daily (${totalDays} days)` },
+              { key: 'weekly', label: `Weekly (${durationMonths * 4} weeks)` },
+            ].map((opt) => (
+              <button
+                type="button"
+                key={opt.key}
+                onClick={() => setFrequency(opt.key)}
+                className={`py-2.5 rounded-xl text-xs font-bold border ${
+                  frequency === opt.key
+                    ? 'bg-[#2E7D32] text-white border-[#2E7D32]'
+                    : 'bg-background text-foreground border-border'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Calculated Split Highlight Box */}
+        <div className="rounded-xl bg-[#E8F5E9] border border-[#2E7D32]/25 p-3.5 text-center space-y-1">
+          <p className="text-[11px] font-semibold text-[#1B5E20] uppercase">
+            Your Payment Breakdown
+          </p>
+          <p className="text-xl font-extrabold text-[#2E7D32]">
+            ₦{splitAmount.toLocaleString()}{' '}
+            <span className="text-xs font-bold">
+              / {frequency === 'weekly' ? 'week' : 'day'}
+            </span>
+          </p>
+          <p className="text-[11px] text-gray-700">
+            for {totalInstallments} {frequency === 'weekly' ? 'weeks' : 'days'} ({durationMonths} month{durationMonths > 1 ? 's' : ''}) • Total ₦{totalTarget.toLocaleString()}
           </p>
         </div>
 
         <label className="flex items-center justify-between pt-1 cursor-pointer">
           <span className="text-xs font-semibold text-foreground">
-            Auto-debit daily at 7:00 AM when wallet has funds
+            Auto-debit from Grocery Wallet daily (₦{dailyEquivalent.toLocaleString()}/day)
           </span>
           <input
             type="checkbox"
@@ -356,6 +379,29 @@ export default function StockUpNew() {
           </label>
         )}
       </div>
+      {/* Upfront Price & Delivery Breakdown */}
+      <div className="uk-card p-4 space-y-2 bg-[#F1F8F1]/60 border-[#2E7D32]/20">
+        <div className="flex justify-between text-xs">
+          <span className="text-muted-foreground">Locked Package Price ({totalDays} Days)</span>
+          <span className="font-bold text-foreground">₦{packagePrice.toLocaleString()}</span>
+        </div>
+        <div className="flex justify-between text-xs">
+          <span className="text-muted-foreground flex items-center gap-1">
+            <Truck className="w-3.5 h-3.5 text-[#2E7D32]" /> Flat Delivery Fee (Upfront)
+          </span>
+          <span className="font-bold text-foreground">₦{deliveryFee.toLocaleString()}</span>
+        </div>
+        <div className="border-t border-border pt-2 flex justify-between items-center">
+          <span className="text-xs font-bold text-foreground">Total Stock-Up Target</span>
+          <span className="text-base font-extrabold text-[#2E7D32]">
+            ₦{totalTarget.toLocaleString()}
+          </span>
+        </div>
+        <p className="text-[11px] text-muted-foreground flex items-center gap-1.5 pt-1">
+          <ShieldCheck className="w-4 h-4 text-[#2E7D32] shrink-0" />
+          Price locked for {totalDays} days + 15-day grace period. At completion (or grace roundup), goods are delivered matching your balance.
+        </p>
+      </div>
 
       {/* Delivery Zone, Date & Address */}
       <div className="uk-card p-4 space-y-3">
@@ -390,8 +436,8 @@ export default function StockUpNew() {
           </label>
           <input
             type="date"
-            min={minDeliveryDate()}
-            max={maxDeliveryDate()}
+            min={addDaysISO(7)}
+            max={addDaysISO(totalDays + 15)}
             value={deliveryDate}
             onChange={(e) => setDeliveryDate(e.target.value)}
             className="uk-input"
