@@ -56,66 +56,56 @@ export default function PackageCard({ pkg, className }) {
           <h3 className="font-bold text-card-foreground text-sm leading-tight mb-0.5 line-clamp-1">
             {pkg.name}
           </h3>
-          <p className="text-[11px] text-gray-500 mb-2 line-clamp-1">
+          <p className="text-[11px] text-gray-500 mb-1.5 line-clamp-1">
             {pkg.description}
           </p>
           {isLivestock ? (
-            <div className="flex items-center gap-1 mb-2.5 text-[11px] text-amber-700 font-medium">
+            <div className="flex items-center gap-1 mb-2 text-[11px] text-amber-700 font-medium">
               <Truck className="w-3 h-3 shrink-0" />
               <span>
                 Delivery: ₦{Number(pkg.delivery_fee || 0).toLocaleString()}
               </span>
             </div>
           ) : (
-            <div className="flex items-center gap-1 mb-2.5 text-[11px] text-gray-500">
-              <Package className="w-3 h-3 shrink-0" />
-              <span>{pkg.item_count ?? 0} items included</span>
+            <div className="space-y-1 mb-2">
+              <div className="flex items-center gap-1 text-[11px] text-gray-500">
+                <Package className="w-3 h-3 shrink-0" />
+                <span>{pkg.item_count ?? 0} items included</span>
+              </div>
+              <div className="flex items-center gap-1 text-[10px] font-semibold text-[#2E7D32]">
+                <PiggyBank className="w-3 h-3 shrink-0" />
+                <span>Pay Small-Small available</span>
+              </div>
             </div>
           )}
         </div>
 
-        <div className="pt-2 border-t border-border/50 space-y-2">
-          <div className="flex items-center justify-between">
-            <div>
-              <span className="text-[10px] text-gray-400 block leading-none">
-                {isLivestock ? 'Price' : 'Starting from'}
+        <div className="flex items-center justify-between pt-2 border-t border-border/50">
+          <div>
+            <span className="text-[10px] text-gray-400 block leading-none">
+              {isLivestock ? 'Price' : 'Starting from'}
+            </span>
+            <div className="flex items-baseline gap-1.5 mt-0.5">
+              <span className="text-sm font-bold text-[#2E7D32]">
+                ₦{displayPrice.toLocaleString()}
               </span>
-              <div className="flex items-baseline gap-1.5 mt-0.5">
-                <span className="text-sm font-bold text-[#2E7D32]">
-                  ₦{displayPrice.toLocaleString()}
+              {oldPrice > displayPrice && (
+                <span className="text-[11px] text-gray-400 line-through">
+                  ₦{oldPrice.toLocaleString()}
                 </span>
-                {oldPrice > displayPrice && (
-                  <span className="text-[11px] text-gray-400 line-through">
-                    ₦{oldPrice.toLocaleString()}
-                  </span>
-                )}
-              </div>
+              )}
             </div>
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                navigate(`/package/${pkg.id}`);
-              }}
-              className="flex items-center gap-1 bg-[#2E7D32] text-white text-[11px] font-semibold px-2.5 py-1.5 rounded-full hover:bg-[#1B5E20] transition-all active:scale-95"
-            >
-              View <ArrowRight className="w-3 h-3" />
-            </button>
           </div>
-
-          {!isLivestock && (
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                navigate(`/stock-up/new/${pkg.id}`);
-              }}
-              className="w-full flex items-center justify-center gap-1.5 bg-[#E8F5E9] text-[#1B5E20] border border-[#2E7D32]/25 text-[11px] font-bold py-1.5 rounded-xl hover:bg-[#C8E6C9] transition-all active:scale-95"
-            >
-              <PiggyBank className="w-3.5 h-3.5" />
-              Pay Small-Small (Stock-Up)
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              navigate(`/package/${pkg.id}`);
+            }}
+            className="flex items-center gap-1 bg-[#2E7D32] text-white text-[11px] font-semibold px-3 py-1.5 rounded-full hover:bg-[#1B5E20] transition-all active:scale-95"
+          >
+            View <ArrowRight className="w-3 h-3" />
+          </button>
         </div>
       </div>
     </motion.div>
