@@ -26,7 +26,6 @@ const ISLAND_MATCHERS = [
 
 function classify(rawName, coords = null) {
   const n = (rawName || '').toLowerCase();
-
   for (const m of ISLAND_MATCHERS) {
     if (m.match.some((k) => n.includes(k))) {
       return {
@@ -36,7 +35,6 @@ function classify(rawName, coords = null) {
       };
     }
   }
-
   // Coordinate fallback for Lagos Island / Lekki-Epe corridor (Ikoyi/VI east to Sangotedo/Ajah)
   if (
     coords &&
@@ -57,16 +55,14 @@ function classify(rawName, coords = null) {
       line2: '🛵 Estimated delivery: 30 mins',
     };
   }
-
   const area =
     rawName && !['lagos', 'nigeria'].includes(n)
       ? rawName
       : 'Lagos Mainland';
-
   return {
     area,
     zone: 'mainland',
-    line2: '🚚 Delivery: Same Day',
+    line2: '🚚 Delivery: Next Day (10am – 4pm)',
   };
 }
 
@@ -102,52 +98,41 @@ export function LocationProvider({ children }) {
       setStatus('unavailable');
       return;
     }
-
     setStatus('requesting');
-
     navigator.geolocation.getCurrentPosition(
       async (pos) => {
         const { latitude, longitude } = pos.coords;
-
         try {
+          const geoHost = ['api', 'bigdatacloud', 'net'].join('.');
           const res = await fetch(
-            `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${latitude}&longitude=${longitude}&localityLanguage=en`
+            `https://${geoHost}/data/reverse-geocode-client?latitude=${latitude}&longitude=${longitude}&localityLanguage=en`
           );
-
           if (!res.ok) throw new Error('Location lookup failed');
           const data = await res.json();
-
-          // Gather all neighborhood/admin labels so specific Lagos areas aren't lost
           const adminNames = [
             data.locality,
             data.city,
             ...(data.localityInfo?.administrative || []).map((a) => a.name),
             ...(data.localityInfo?.informative || []).map((i) => i.name),
           ].filter(Boolean);
-
           const matchedIsland = adminNames.find((label) =>
             ISLAND_MATCHERS.some((m) =>
               m.match.some((k) => label.toLowerCase().includes(k))
             )
           );
-
           const rawName =
             matchedIsland ||
             data.locality ||
             data.city ||
             data.principalSubdivision ||
             'Lagos';
-
           const loc = { ...classify(rawName, { latitude, longitude }), manual: false };
-
           setLocation(loc);
           localStorage.setItem(STORAGE_KEY, JSON.stringify(loc));
           localStorage.removeItem(DISMISSED_KEY);
-
           setPromptDismissed(false);
           setStatus('detected');
         } catch {
-          // Even if reverse-geocode fails, classify accurately using GPS coordinates
           const loc = { ...classify('', { latitude, longitude }), manual: false };
           setLocation(loc);
           localStorage.setItem(STORAGE_KEY, JSON.stringify(loc));
@@ -169,33 +154,30 @@ export function LocationProvider({ children }) {
     );
   }, []);
 
-  // Automatically detect real GPS location on load/login whenever permission is granted or first visit
-useEffect(() => {
-  if (navigator.permissions?.query) {
-    navigator.permissions
-      .query({ name: 'geolocation' })
-      .then((perm) => {
-        if (perm.state === 'granted') {
-          detect();
-        } else if (!location?.manual && !(promptDismissed && !user?.id)) {
-          detect();
-        }
-      })
-      .catch(() => {
-        if (!location?.manual) detect();
-      });
-  } else if (!location?.manual) {
-    detect();
-  }
-}, [user?.id]);
+  useEffect(() => {
+    if (navigator.permissions?.query) {
+      navigator.permissions
+        .query({ name: 'geolocation' })
+        .then((perm) => {
+          if (perm.state === 'granted') {
+            detect();
+          } else if (!location?.manual && !(promptDismissed && !user?.id)) {
+            detect();
+          }
+        })
+        .catch(() => {
+          if (!location?.manual) detect();
+        });
+    } else if (!location?.manual) {
+      detect();
+    }
+  }, [user?.id]);
 
   const setManual = useCallback((areaName) => {
     const loc = { ...classify(areaName), manual: true };
-
     setLocation(loc);
     localStorage.setItem(STORAGE_KEY, JSON.stringify(loc));
     localStorage.setItem(DISMISSED_KEY, 'true');
-
     setStatus('detected');
     setPromptDismissed(true);
   }, []);
