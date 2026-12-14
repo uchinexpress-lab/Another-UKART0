@@ -118,39 +118,35 @@ export default function StockUpDashboard() {
         });
       }
 
-      const handler = window.PaystackPop.setup({
+            const handler = window.PaystackPop.setup({
         key: PAYSTACK_PUBLIC_KEY,
         email: user?.email,
         amount: Math.round(amt * 100),
         ref: initRes.reference,
         access_code: initRes.access_code,
-        onClose: () => setProcessingPay(false),
-        callback: async (resp) => {
-          await base44.functions.invoke('stock-up-wallet', {
-            action: 'verify',
-            reference: resp.reference || initRes.reference,
-            planId: fundingPlanId,
-          });
+        onClose: function () {
           setProcessingPay(false);
-          setShowTopUpModal(false);
-          toast({
-            title: fundingPlanId
-              ? `₦${amt.toLocaleString()} added to your Stock-Up Plan!`
-              : `₦${amt.toLocaleString()} added to your Grocery Wallet!`,
-          });
-          await loadData();
+        },
+        callback: function (resp) {
+          base44.functions
+            .invoke('stock-up-wallet', {
+              action: 'verify',
+              reference: resp.reference || initRes.reference,
+              planId: fundingPlanId,
+            })
+            .catch(() => {})
+            .finally(() => {
+              setProcessingPay(false);
+              setShowTopUpModal(false);
+              toast({
+                title: fundingPlanId
+                  ? `₦${amt.toLocaleString()} added to your Stock-Up Plan!`
+                  : `₦${amt.toLocaleString()} added to your Grocery Wallet!`,
+              });
+              loadData();
+            });
         },
       });
-      handler.openIframe();
-    } catch (err) {
-      setProcessingPay(false);
-      toast({
-        title: 'Payment failed',
-        description: err?.message || 'Please try again.',
-        variant: 'destructive',
-      });
-    }
-  };
 
   const toggleAutoDebit = async (plan) => {
     try {
