@@ -27,7 +27,7 @@ export default function StockUpDashboard() {
 
   const [copiedAcct, setCopiedAcct] = useState(false);
   const [creatingDva, setCreatingDva] = useState(false);
-  const [fundingPlanId, setFundingPlanId] = useState(null); // null = wallet top-up, string = planId
+  const [fundingPlanId, setFundingPlanId] = useState(null);
   const [topUpAmount, setTopUpAmount] = useState(1000);
   const [showTopUpModal, setShowTopUpModal] = useState(false);
   const [processingPay, setProcessingPay] = useState(false);
@@ -41,7 +41,9 @@ export default function StockUpDashboard() {
           base44.entities.StockUpPlan.filter({ user_id: me.id }, { sort: '-created_at', limit: 50 }).catch(() => []),
           base44.entities.WalletTransaction.filter({ user_id: me.id }, { sort: '-created_at', limit: 20 }).catch(() => []),
         ]);
-        setPlans(Array.isArray(planRes) ? planRes : planRes?.items || []);
+        const rawPlans = Array.isArray(planRes) ? planRes : planRes?.items || [];
+        // Only show plans that have at least one confirmed payment
+        setPlans(rawPlans.filter((p) => Number(p.amount_paid || 0) > 0));
         setTransactions(Array.isArray(txRes) ? txRes : txRes?.items || []);
       }
     } catch {}
@@ -65,6 +67,8 @@ export default function StockUpDashboard() {
     try {
       const res = await base44.functions.invoke('stock-up-wallet', {
         action: 'create_dva',
+        email: user?.email,
+        phone: user?.phone,
       });
       if (res?.ok && res?.account_number) {
         toast({ title: 'Personal virtual account generated!' });
@@ -118,7 +122,7 @@ export default function StockUpDashboard() {
         });
       }
 
-            const handler = window.PaystackPop.setup({
+      const handler = window.PaystackPop.setup({
         key: PAYSTACK_PUBLIC_KEY,
         email: user?.email,
         amount: Math.round(amt * 100),
@@ -147,6 +151,16 @@ export default function StockUpDashboard() {
             });
         },
       });
+      handler.openIframe();
+    } catch (err) {
+      setProcessingPay(false);
+      toast({
+        title: 'Payment failed',
+        description: err?.message || 'Please try again.',
+        variant: 'destructive',
+      });
+    }
+  };
 
   const toggleAutoDebit = async (plan) => {
     try {
@@ -235,7 +249,7 @@ export default function StockUpDashboard() {
         )}
       </div>
 
-      {/* Active & Past Stock-Up Plans */}
+      {/* Active & Past Stock-Up Plans (Only plans with >= 1 payment appear here) */}
       <div className="space-y-3">
         <div className="flex items-center justify-between">
           <h2 className="uk-title text-base">My Stock-Up Plans</h2>
@@ -245,9 +259,9 @@ export default function StockUpDashboard() {
         {plans.length === 0 ? (
           <div className="uk-card p-6 text-center space-y-2.5">
             <PiggyBank className="w-9 h-9 text-[#2E7D32] mx-auto opacity-80" />
-            <p className="text-sm font-bold text-foreground">No Stock-Up Plans yet</p>
+            <p className="text-sm font-bold text-foreground">No active Stock-Up Plans yet</p>
             <p className="text-xs text-muted-foreground max-w-xs mx-auto">
-              Lock in today’s grocery package price and pay small-small from ₦500/day toward your monthly stock-up.
+              Lock in today’s grocery package price and make your first deposit from ₦500 to start your plan.
             </p>
             <button
               onClick={() => navigate('/packages')}
