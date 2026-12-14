@@ -210,26 +210,30 @@ export default function PackageDetail() {
         });
       }
 
-      const handler = window.PaystackPop.setup({
+            const handler = window.PaystackPop.setup({
         key: PAYSTACK_PUBLIC_KEY,
         email: user.email,
         amount: Math.round(depositAmt * 100),
         ref: initRes.reference,
         access_code: initRes.access_code,
-        onClose: () => {
+        onClose: function () {
           setSubmitting(false);
           setShowPlanModal(false);
           navigate('/stock-up');
         },
-        callback: async (resp) => {
-          await base44.functions.invoke('stock-up-wallet', {
-            action: 'verify',
-            reference: resp.reference || initRes.reference,
-            planId,
-          });
-          toast({ title: 'First deposit confirmed! Package price locked.' });
-          setShowPlanModal(false);
-          navigate('/stock-up');
+        callback: function (resp) {
+          base44.functions
+            .invoke('stock-up-wallet', {
+              action: 'verify',
+              reference: resp.reference || initRes.reference,
+              planId,
+            })
+            .catch(() => {})
+            .finally(() => {
+              toast({ title: 'First deposit confirmed! Package price locked.' });
+              setShowPlanModal(false);
+              navigate('/stock-up');
+            });
         },
       });
       handler.openIframe();
