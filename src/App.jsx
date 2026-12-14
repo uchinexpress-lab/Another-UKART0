@@ -1,7 +1,7 @@
-import { useState, useEffect, lazy, Suspense } from 'react';
-import { Toaster } from "@/components/ui/toaster"
-import { QueryClientProvider } from '@tanstack/react-query'
-import { queryClientInstance } from '@/lib/query-client'
+import React, { useState, useEffect, Suspense } from 'react';
+import { Toaster } from "@/components/ui/toaster";
+import { QueryClientProvider } from '@tanstack/react-query';
+import { queryClientInstance } from '@/lib/query-client';
 import { BrowserRouter as Router, Route, Routes, useLocation, Navigate } from 'react-router-dom';
 import PageNotFound from './lib/PageNotFound';
 import { AuthProvider, useAuth } from '@/lib/AuthContext';
@@ -17,6 +17,26 @@ import RiderSplash from '@/components/rider/RiderSplash';
 import GuestGate from '@/components/GuestGate';
 import ProtectedRoute from '@/components/ProtectedRoute';
 import { StaffThemeProvider } from '@/lib/staffTheme.jsx';
+
+function lazy(componentImport) {
+  return React.lazy(async () => {
+    const alreadyRefreshed = JSON.parse(
+      window.sessionStorage.getItem('ukart-page-refreshed') || 'false'
+    );
+    try {
+      const component = await componentImport();
+      window.sessionStorage.setItem('ukart-page-refreshed', 'false');
+      return component;
+    } catch (error) {
+      if (!alreadyRefreshed) {
+        window.sessionStorage.setItem('ukart-page-refreshed', 'true');
+        window.location.reload();
+      }
+      throw error;
+    }
+  });
+}
+
 const Admin = lazy(() => import('@/pages/Admin'));
 import { AnimatePresence } from 'framer-motion';
 import { ThemeProvider } from 'next-themes';
