@@ -46,9 +46,9 @@ export default function PackageDetail() {
   const [durationMonths, setDurationMonths] = useState(1);
   const [frequency, setFrequency] = useState('daily');
   const [zone, setZone] = useState('island');
-  const [firstDeposit, setFirstDeposit] = useState(1000);
+  const [firstDeposit, setFirstDeposit] = useState(500);
   const [autoDebit, setAutoDebit] = useState(true);
-  const [deliveryDate, setDeliveryDate] = useState(addDaysISO(30));
+  const [deliveryDate, setDeliveryDate] = useState(addDaysISO(32));
   const [address, setAddress] = useState('');
   const [landmark, setLandmark] = useState('');
   const [phone, setPhone] = useState('');
@@ -75,7 +75,7 @@ export default function PackageDetail() {
     });
   }, [id]);
 
-   const totalPrice = pkg?.total_price ?? pkg?.starting_price ?? 0;
+  const totalPrice = pkg?.total_price ?? pkg?.starting_price ?? 0;
   const deliveryFee = getStockUpDeliveryFee(totalPrice);
   const totalTarget = totalPrice + deliveryFee;
 
@@ -102,8 +102,15 @@ export default function PackageDetail() {
       : Math.max(500, Math.ceil(remainingAfterFirst / remainingDays));
 
   useEffect(() => {
-    if (splitAmount >= 500) setFirstDeposit(splitAmount);
-  }, [splitAmount]);
+    setDeliveryDate(addDaysISO(effectiveDays + 2));
+  }, [effectiveDays]);
+
+  useEffect(() => {
+    if (totalTarget > 0 && effectiveDays > 0) {
+      const initialSuggested = Math.max(500, Math.ceil(totalTarget / effectiveDays));
+      setFirstDeposit(Math.min(initialSuggested, totalTarget));
+    }
+  }, [totalTarget, effectiveDays]);
   if (loading) {
     return (
       <div className="flex justify-center p-8">
@@ -166,9 +173,9 @@ export default function PackageDetail() {
     try {
       const depositAmt = Math.min(Number(firstDeposit), totalTarget);
       const lockUntil = new Date();
-      lockUntil.setDate(lockUntil.getDate() + totalDays);
+      lockUntil.setDate(lockUntil.getDate() + effectiveDays);
       const graceUntil = new Date();
-      graceUntil.setDate(graceUntil.getDate() + totalDays + 15);
+      graceUntil.setDate(graceUntil.getDate() + effectiveDays + 15);
 
       const createdPlan = await base44.entities.StockUpPlan.create({
         user_id: user.id,
@@ -184,7 +191,7 @@ export default function PackageDetail() {
         delivery_fee: deliveryFee,
         total_target: totalTarget,
         amount_paid: useWalletForFirst ? depositAmt : 0,
-        daily_debit_amount: dailyEquivalent,
+        daily_debit_amount: dailyDebitForPlan,
         auto_debit_enabled: autoDebit,
         estimated_delivery_date: deliveryDate,
         delivery_address: address.trim(),
@@ -200,6 +207,9 @@ export default function PackageDetail() {
         await base44.entities.User.update(user.id, {
           wallet_balance: walletBalance - depositAmt,
         });
+        if (depositAmt >= totalTarget) {
+          await base44.auth._supabase.rpc('run_daily_stock_up_autodebit');
+        }
         toast({ title: 'Stock-Up Plan started & price locked!' });
         setShowPlanModal(false);
         navigate('/stock-up');
@@ -228,7 +238,7 @@ export default function PackageDetail() {
         });
       }
 
-            const handler = window.PaystackPop.setup({
+      const handler = window.PaystackPop.setup({
         key: PAYSTACK_PUBLIC_KEY,
         email: user.email,
         amount: Math.round(depositAmt * 100),
@@ -405,210 +415,3 @@ export default function PackageDetail() {
           </div>
         )}
       </div>
-      {/* Inline Pay Small-Small Slide-Up Drawer (Same Page) */}
-      {showPlanModal && (
-        <div className="fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center">
-          <form
-            onSubmit={handleStartPlan}
-            className="bg-card w-full max-w-md rounded-t-3xl sm:rounded-2xl p-4 space-y-3 border-t sm:border border-border max-h-[88vh] overflow-y-auto"
-          >
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-1.5 text-[#2E7D32]">
-                <PiggyBank className="w-4 h-4" />
-                <h3 className="text-sm font-bold text-foreground">Pay Small-Small • {pkg.name}</h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowPlanModal(false)}
-                className="p-1 rounded-full bg-muted text-muted-foreground"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            {/* 1. Duration (1 or 2 Months) */}
-            <div>
-              <label className="block text-[10px] font-bold uppercase text-muted-foreground mb-1">
-                1. Plan Duration (Max 2 Months)
-              </label>
-              <div className="grid grid-cols-2 gap-2">
-                {[
-                  { months: 1, label: '1 Month (30 Days)' },
-                  { months: 2, label: '2 Months (60 Days)' },
-                ].map((opt) => (
-                  <button
-                    type="button"
-                    key={opt.months}
-                    onClick={() => {
-                      setDurationMonths(opt.months);
-                      setDeliveryDate(addDaysISO(opt.months === 2 ? 60 : 30));
-                    }}
-                    className={`py-2 rounded-xl text-xs font-bold border ${
-                      durationMonths === opt.months
-                        ? 'bg-[#2E7D32] text-white border-[#2E7D32]'
-                        : 'bg-background text-foreground border-border'
-                    }`}
-                  >
-                    {opt.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* 2. Daily or Weekly */}
-            <div>
-              <label className="block text-[10px] font-bold uppercase text-muted-foreground mb-1">
-                2. Payment Split
-              </label>
-              <div className="grid grid-cols-2 gap-2">
-                {[
-                  { key: 'daily', label: `Daily (${totalDays} days)` },
-                  { key: 'weekly', label: `Weekly (${durationMonths * 4} weeks)` },
-                ].map((opt) => (
-                  <button
-                    type="button"
-                    key={opt.key}
-                    onClick={() => setFrequency(opt.key)}
-                    className={`py-2 rounded-xl text-xs font-bold border ${
-                      frequency === opt.key
-                        ? 'bg-[#2E7D32] text-white border-[#2E7D32]'
-                        : 'bg-background text-foreground border-border'
-                    }`}
-                  >
-                    {opt.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Split Highlight + Upfront Delivery */}
-            <div className="rounded-xl bg-[#E8F5E9] border border-[#2E7D32]/25 p-2.5 text-center space-y-0.5">
-              <p className="text-base font-extrabold text-[#2E7D32]">
-                ₦{splitAmount.toLocaleString()}{' '}
-                <span className="text-[11px] font-bold">
-                  / {frequency === 'weekly' ? 'week' : 'day'}
-                </span>
-              </p>
-              <p className="text-[11px] text-gray-700">
-                Package ₦{totalPrice.toLocaleString()} + Delivery ₦{deliveryFee.toLocaleString()} = <strong>₦{totalTarget.toLocaleString()}</strong>
-              </p>
-              <p className="text-[10px] text-muted-foreground flex items-center justify-center gap-1">
-                <ShieldCheck className="w-3 h-3 text-[#2E7D32]" />
-                Price locked {totalDays} days + 15-day grace roundup
-              </p>
-            </div>
-
-            <div className="grid grid-cols-2 gap-2">
-              <div>
-                <label className="block text-[10px] font-bold uppercase text-muted-foreground mb-1">
-                  First Deposit (₦)
-                </label>
-                <input
-                  type="number"
-                  min={500}
-                  max={totalTarget}
-                  value={firstDeposit}
-                  onChange={(e) => setFirstDeposit(Number(e.target.value))}
-                  className="uk-input py-2 text-xs"
-                  required
-                />
-              </div>
-              <div>
-                <label className="block text-[10px] font-bold uppercase text-muted-foreground mb-1">
-                  Delivery Area
-                </label>
-                <select
-                  value={zone}
-                  onChange={(e) => setZone(e.target.value)}
-                  className="uk-input py-2 text-xs"
-                >
-                  <option value="island">Lagos Island</option>
-                  <option value="mainland">Lagos Mainland</option>
-                </select>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-2">
-              <div>
-                <label className="text-[10px] font-bold uppercase text-muted-foreground flex items-center gap-1 mb-1">
-                  <Calendar className="w-3 h-3" /> Est. Delivery
-                </label>
-                <input
-                  type="date"
-                  min={addDaysISO(7)}
-                  max={addDaysISO(totalDays + 15)}
-                  value={deliveryDate}
-                  onChange={(e) => setDeliveryDate(e.target.value)}
-                  className="uk-input py-2 text-xs"
-                  required
-                />
-              </div>
-              <div>
-                <label className="text-[10px] font-bold uppercase text-muted-foreground flex items-center gap-1 mb-1">
-                  <Phone className="w-3 h-3" /> Phone
-                </label>
-                <input
-                  type="tel"
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  placeholder="0803 123 4567"
-                  className="uk-input py-2 text-xs"
-                  required
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="text-[10px] font-bold uppercase text-muted-foreground flex items-center gap-1 mb-1">
-                <MapPin className="w-3 h-3" /> Delivery Address & Landmark
-              </label>
-              <input
-                type="text"
-                value={address}
-                onChange={(e) => setAddress(e.target.value)}
-                placeholder="Street address & nearest landmark"
-                className="uk-input py-2 text-xs"
-                required
-              />
-            </div>
-
-            <label className="flex items-center justify-between text-[11px] font-medium text-foreground cursor-pointer">
-              <span>Auto-debit ₦{dailyEquivalent.toLocaleString()}/day from Grocery Wallet</span>
-              <input
-                type="checkbox"
-                checked={autoDebit}
-                onChange={(e) => setAutoDebit(e.target.checked)}
-                className="accent-[#2E7D32]"
-              />
-            </label>
-
-            {walletBalance >= 500 && (
-              <label className="flex items-center justify-between bg-secondary/60 rounded-xl p-2 text-[11px] font-semibold cursor-pointer">
-                <span className="flex items-center gap-1">
-                  <Wallet className="w-3.5 h-3.5 text-[#2E7D32]" />
-                  Use Wallet (₦{walletBalance.toLocaleString()})
-                </span>
-                <input
-                  type="checkbox"
-                  checked={useWalletForFirst}
-                  onChange={(e) => setUseWalletForFirst(e.target.checked)}
-                  className="accent-[#2E7D32]"
-                />
-              </label>
-            )}
-
-            <button type="submit" disabled={submitting} className="uk-btn py-2.5 text-xs">
-              {submitting ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin" /> Starting Plan...
-                </>
-              ) : (
-                <>Start Plan • Pay ₦{Number(firstDeposit || 0).toLocaleString()}</>
-              )}
-            </button>
-          </form>
-        </div>
-      )}
-    </div>
-  );
-}
