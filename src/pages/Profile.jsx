@@ -233,6 +233,13 @@ export default function Profile() {
         <div>
           <h2 className="uk-section-label mb-2 px-1">Admin</h2>
           <div className="uk-card overflow-hidden divide-y divide-border">
+            <motion.button whileTap={{ scale: 0.995 }} className="uk-row" onClick={() => navigate('/admin/stock-up')}>
+              <span className="w-9 h-9 rounded-full bg-secondary flex items-center justify-center shrink-0">
+                <PiggyBank className="w-[18px] h-[18px] text-[#2E7D32]" strokeWidth={1.9} />
+              </span>
+              <span className="text-[13px] font-medium text-foreground flex-1 text-left">Stock-Up Plans</span>
+              <ChevronRight className="w-4 h-4 text-muted-foreground" />
+            </motion.button>
             <motion.button whileTap={{ scale: 0.995 }} className="uk-row" onClick={() => navigate('/admin/orders')}>
               <span className="w-9 h-9 rounded-full bg-secondary flex items-center justify-center shrink-0">
                 <ClipboardList className="w-[18px] h-[18px] text-[#2E7D32]" strokeWidth={1.9} />
