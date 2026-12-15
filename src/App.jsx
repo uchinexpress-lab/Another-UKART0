@@ -45,62 +45,51 @@ const PackageDetail = lazy(() => import('@/pages/PackageDetail'));
 const Packages = lazy(() => import('@/pages/Packages'));
 const Categories = lazy(() => import('@/pages/Categories'));
 const CategoryProducts = lazy(() => import('@/pages/CategoryProducts'));
+const SearchResults = lazy(() => import('@/pages/SearchResults'));
+const Offers = lazy(() => import('@/pages/Offers'));
 const Cart = lazy(() => import('@/pages/Cart'));
 const Checkout = lazy(() => import('@/pages/Checkout'));
-const Orders = lazy(() => import('@/pages/Orders'));
-const OrderDetail = lazy(() => import('@/pages/OrderDetail'));
-const PaymentSuccess = lazy(() => import('@/pages/PaymentSuccess'));
 const PaymentCallback = lazy(() => import('@/pages/PaymentCallback'));
-const Profile = lazy(() => import('@/pages/Profile'));
-const Offers = lazy(() => import('@/pages/Offers'));
-const Support = lazy(() => import('@/pages/Support'));
-const About = lazy(() => import('@/pages/About'));
-const Terms = lazy(() => import('@/pages/Terms'));
-const Privacy = lazy(() => import('@/pages/Privacy'));
+const PaymentSuccess = lazy(() => import('@/pages/PaymentSuccess'));
+const Shop = lazy(() => import('@/pages/Shop'));
 const Wishlist = lazy(() => import('@/pages/Wishlist'));
+const Profile = lazy(() => import('@/pages/Profile'));
 const BudgetShop = lazy(() => import('@/pages/BudgetShop'));
-const Account = lazy(() => import('@/pages/Account'));
-const Notifications = lazy(() => import('@/pages/Notifications'));
-const Settings = lazy(() => import('@/pages/Settings'));
-const Track = lazy(() => import('@/pages/Track'));
-const TrackOrder = lazy(() => import('@/pages/TrackOrder'));
-const PaymentMethods = lazy(() => import('@/pages/PaymentMethods'));
-const StockUpDashboard = lazy(() => import('@/pages/StockUpDashboard'));
-const StockUpNew = lazy(() => import('@/pages/StockUpNew'));
-const TicketChat = lazy(() => import('@/pages/TicketChat'));
-const MyTickets = lazy(() => import('@/pages/MyTickets'));
+const OrderTracking = lazy(() => import('@/pages/OrderTracking'));
+
 const Login = lazy(() => import('@/pages/Login'));
 const Register = lazy(() => import('@/pages/Register'));
+const ForgotPassword = lazy(() => import('@/pages/ForgotPassword'));
 const ResetPassword = lazy(() => import('@/pages/ResetPassword'));
-const AuthCallback = lazy(() => import('@/pages/AuthCallback'));
-const RiderApp = lazy(() => import('@/RiderApp'));
-const StaffApp = lazy(() => import('@/StaffApp'));
-const StaffLogin = lazy(() => import('@/pages/StaffLogin'));
+const OAuthCallback = lazy(() => import('@/pages/OAuthCallback'));
+const Orders = lazy(() => import('@/pages/Orders'));
+const Order = lazy(() => import('@/pages/Order'));
+const OrderDetail = lazy(() => import('@/pages/OrderDetail'));
+const PaymentMethods = lazy(() => import('@/pages/PaymentMethods'));
+const Notifications = lazy(() => import('@/pages/Notifications'));
+const HelpSupport = lazy(() => import('@/pages/HelpSupport'));
+const SupportTickets = lazy(() => import('@/pages/SupportTickets'));
 
-const isRiderHost =
-  typeof window !== 'undefined' &&
-  (window.location.hostname === 'https://ukartapp.com' ||
-    window.location.hostname.startsWith('rider.'));
+const About = lazy(() => import('@/pages/About'));
+const Privacy = lazy(() => import('@/pages/Privacy'));
+const Terms = lazy(() => import('@/pages/Terms'));
+const StockUpDashboard = lazy(() => import('@/pages/StockUpDashboard'));
+const StockUpNew = lazy(() => import('@/pages/StockUpNew'));
+const DeleteAccount = lazy(() => import('@/pages/DeleteAccount'));
+const SettingsPage = lazy(() => import('@/pages/Settings'));
+const Account = lazy(() => import('@/pages/Account'));
+import RiderApp from '@/RiderApp';
+import StaffApp from '@/StaffApp';
+const LiveOrderTracking = lazy(() => import('@/pages/LiveOrderTracking'));
+const AdminSetup = lazy(() => import('@/pages/staff/AdminSetup'));
 
-const isStaffHost =
-  typeof window !== 'undefined' &&
-  (window.location.hostname === 'https://ukartapp.com' ||
-    window.location.hostname.startsWith('staff.'));
-
-const Fallback = (
-  <div className="flex justify-center py-20">
-    <div className="w-7 h-7 border-[3px] border-muted border-t-retail rounded-full animate-spin" />
-  </div>
-);
-
-function RedirectToLogin() {
-  const { pathname, search } = useLocation();
-  const returnTo = encodeURIComponent(pathname + search);
-  return <Navigate to={`/login?return_to=${returnTo}`} replace />;
-}
 
 const AuthenticatedApp = () => {
-  const { isLoadingAuth, isLoadingPublicSettings, authError } = useAuth();
+  const { isLoadingAuth, isLoadingPublicSettings, authError, user } = useAuth();
+  const location = useLocation();
+  const isRiderPath = location.pathname.startsWith('/rider');
+  const isStaffPath =
+  location.pathname.startsWith('/admin') || location.pathname.startsWith('/staff');
 
   if (isLoadingPublicSettings || isLoadingAuth) {
     return (
@@ -110,134 +99,160 @@ const AuthenticatedApp = () => {
     );
   }
 
-  if (authError) {
-    if (authError.type === 'user_not_registered') {
-      return <UserNotRegisteredError />;
-    } else if (authError.type === 'auth_required') {
-      return <RedirectToLogin />;
-    }
-  }
-
-  return (
-    <Suspense fallback={Fallback}>
+  // Operations stay outside customer layout and onboarding. The named Admin
+  // page is an explicit route; subpages use relative routes under the wildcard.
+  if (isRiderPath) return <RiderApp />;
+  if (isStaffPath) return (
+    <StaffThemeProvider>
+    <Suspense fallback={<div className="min-h-screen flex items-center justify-center text-muted-foreground">Loading Admin...</div>}>
       <Routes>
-        <Route path="/login" element={<Login />} />
-        <Route path="/register" element={<Register />} />
-        <Route path="/reset-password" element={<ResetPassword />} />
-        <Route path="/auth/callback" element={<AuthCallback />} />
-        <Route path="/payment/callback" element={<PaymentCallback />} />
-        <Route path="/staff/login" element={<StaffThemeProvider><StaffLogin /></StaffThemeProvider>} />
-        <Route path="/staff/*" element={<StaffThemeProvider><StaffApp /></StaffThemeProvider>} />
-        <Route path="/rider/*" element={<RiderApp />} />
-        <Route path="/admin/*" element={<StaffThemeProvider><Admin /></StaffThemeProvider>} />
-        <Route element={<Layout />}>
-          <Route path="/" element={<Home />} />
-          <Route path="/package/:id" element={<PackageDetail />} />
-          <Route path="/packages" element={<Packages />} />
-          <Route path="/stock-up" element={<StockUpDashboard />} />
-          <Route path="/stock-up/new/:id" element={<StockUpNew />} />
-          <Route path="/categories" element={<Categories />} />
-          <Route path="/category/:slug" element={<CategoryProducts />} />
-          <Route path="/shop/:slug" element={<CategoryProducts />} />
-          <Route path="/cart" element={<Cart />} />
-          <Route path="/checkout" element={<Checkout />} />
-          <Route path="/order" element={<Orders />} />
-          <Route path="/orders" element={<Orders />} />
-          <Route path="/orders/:id" element={<OrderDetail />} />
-          <Route path="/orders/:id/payment-success" element={<PaymentSuccess />} />
-          <Route path="/profile" element={<Profile />} />
-          <Route path="/offers" element={<Offers />} />
-          <Route path="/support" element={<Support />} />
-          <Route path="/tickets" element={<MyTickets />} />
-          <Route path="/tickets/:id" element={<TicketChat />} />
-          <Route path="/about" element={<About />} />
-          <Route path="/terms" element={<Terms />} />
-          <Route path="/privacy" element={<Privacy />} />
-          <Route path="/wishlist" element={<Wishlist />} />
-          <Route path="/budget/:slug" element={<BudgetShop />} />
-          <Route path="/account" element={<Account />} />
-          <Route path="/notifications" element={<Notifications />} />
-          <Route path="/settings" element={<Settings />} />
-          <Route path="/track" element={<Track />} />
-          <Route path="/track-order/:id" element={<TrackOrder />} />
-          <Route path="/payment-methods" element={<PaymentMethods />} />
+        <Route path="/admin/login" element={<StaffApp />} />
+        <Route path="/admin/setup" element={<AdminSetup />} />
+        <Route element={<ProtectedRoute unauthenticatedElement={<Navigate to={`/admin/login?returnTo=${encodeURIComponent(location.pathname + location.search)}`} replace />} />}>
+          <Route path="/admin" element={<Admin />} />
+          <Route path="/admin/*" element={<StaffApp />} />
+          <Route path="/staff/*" element={<StaffApp />} />
         </Route>
-        <Route path="*" element={<PageNotFound />} />
       </Routes>
     </Suspense>
+    </StaffThemeProvider>
   );
-};
-function App() {
-  const [showSplash, setShowSplash] = useState(
-    () => !isStaffHost && !sessionStorage.getItem('ukart_splash_seen')
-  );
-  const handleSplashFinish = () => {
-    sessionStorage.setItem('ukart_splash_seen', '1');
-    setShowSplash(false);
-  };
 
-  if (isStaffHost) {
-    return (
-      <ThemeProvider attribute="class" defaultTheme="system" enableSystem storageKey="ukart_theme">
-        <AuthProvider>
-          <QueryClientProvider client={queryClientInstance}>
-            <StaffThemeProvider>
-              <Router>
-                <ScrollToTop />
-                <Suspense fallback={Fallback}>
-                  <Routes>
-                    <Route path="/login" element={<StaffLogin />} />
-                    <Route path="*" element={<StaffApp />} />
-                  </Routes>
-                </Suspense>
-              </Router>
-            </StaffThemeProvider>
-            <Toaster />
-          </QueryClientProvider>
-        </AuthProvider>
-      </ThemeProvider>
-    );
+  // Prevent riders from accessing customer shopping / admin pages.
+  // Riders are redirected to their dashboard.
+  if (user?.role === 'rider') {
+    return <Navigate to="/rider/home" replace />;
+  }
+
+  if (authError && authError.type === 'user_not_registered') {
+    return <UserNotRegisteredError />;
   }
 
   return (
-    <ThemeProvider attribute="class" defaultTheme="system" enableSystem storageKey="ukart_theme">
-      <AuthProvider>
-        <QueryClientProvider client={queryClientInstance}>
-          <LocationProvider>
-            <CartProvider>
-              <WishlistProvider>
-                <MealKitProvider>
-                  <Router>
-                    <ScrollToTop />
-                    <GuestGate>
-                      {isRiderHost ? (
-                        <Suspense fallback={Fallback}>
-                          <Routes>
-                            <Route path="*" element={<RiderApp />} />
-                          </Routes>
-                        </Suspense>
-                      ) : (
-                        <AuthenticatedApp />
-                      )}
-                    </GuestGate>
-                    <AnimatePresence>
-                      {showSplash &&
-                        (isRiderHost ? (
-                          <RiderSplash key="rider-splash" onFinish={handleSplashFinish} />
-                        ) : (
-                          <Splash key="splash" onFinish={handleSplashFinish} />
-                        ))}
-                    </AnimatePresence>
-                  </Router>
-                </MealKitProvider>
-              </WishlistProvider>
-            </CartProvider>
-          </LocationProvider>
-          <Toaster />
-        </QueryClientProvider>
-      </AuthProvider>
-    </ThemeProvider>
+    <CartProvider>
+    <WishlistProvider>
+    <MealKitProvider>
+    <LocationProvider>
+      <Suspense fallback={<div className="fixed inset-0 flex items-center justify-center"><div className="w-8 h-8 border-4 border-gray-200 border-t-[#2E7D32] rounded-full animate-spin" /></div>}>
+      <Routes>
+          <Route path="/login" element={<Login />} />
+          <Route path="/register" element={<Register />} />
+          <Route path="/auth/callback" element={<OAuthCallback />} />
+          <Route path="/forgot-password" element={<ForgotPassword />} />
+          <Route path="/reset-password" element={<ResetPassword />} />
+          {/* Rider app lives at /rider/* — handled by <RiderApp /> above,
+              completely separate from the customer routes below. */}
+          <Route element={<Layout />}>
+              <Route path="/" element={<Home />} />
+              <Route path="/package/:id" element={<PackageDetail />} />
+              <Route path="/packages" element={<Packages />} />
+            <Route path="/stock-up" element={<StockUpDashboard />} />
+             <Route path="/stock-up/new/:id" element={<StockUpNew />} />
+              <Route path="/shop/:slug" element={<Shop />} />
+              <Route path="/categories" element={<Categories />} />
+              <Route path="/category/:id" element={<CategoryProducts />} />
+              <Route path="/search" element={<SearchResults />} />
+              <Route path="/offers" element={<Offers />} />
+              <Route path="/cart" element={<Cart />} />
+              <Route path="/order" element={<Order />} />
+              <Route path="/checkout" element={<GuestGate><Checkout /></GuestGate>} />
+              <Route path="/payment/callback" element={<PaymentCallback />} />
+              <Route path="/orders/:id/payment-success" element={<GuestGate><PaymentSuccess /></GuestGate>} />
+              <Route path="/wishlist" element={<Wishlist />} />
+              <Route path="/profile" element={<GuestGate><Profile /></GuestGate>} />
+              <Route path="/budget/:range" element={<BudgetShop />} />
+              <Route path="/track" element={<OrderTracking />} />
+              <Route path="/track-order/:id" element={<LiveOrderTracking />} />
+
+              <Route path="/orders" element={<GuestGate><Orders /></GuestGate>} />
+              <Route path="/orders/:id" element={<GuestGate><OrderDetail /></GuestGate>} />
+              <Route path="/payment-methods" element={<GuestGate><PaymentMethods /></GuestGate>} />
+              <Route path="/notifications" element={<GuestGate><Notifications /></GuestGate>} />
+              <Route path="/support" element={<HelpSupport />} />
+              <Route path="/tickets" element={<GuestGate><SupportTickets /></GuestGate>} />
+
+              <Route path="/about" element={<About />} />
+            <Route path="/privacy" element={<Privacy />} />
+<Route path="/terms" element={<Terms />} />
+            <Route path="/delete-account" element={<DeleteAccount />} />
+              <Route path="/settings" element={<GuestGate><SettingsPage /></GuestGate>} />
+              <Route path="/account" element={<GuestGate><Account /></GuestGate>} />
+          </Route>
+          <Route path="*" element={<PageNotFound />} />
+        </Routes>
+        </Suspense>
+      </LocationProvider>
+      </MealKitProvider>
+      </WishlistProvider>
+    </CartProvider>
+  );
+};
+
+function AppShell() {
+  // The splash covers the first cold open only. Returning to the app in the
+  // same session goes straight to the page instead of a loading screen.
+  const [showSplash, setShowSplash] = useState(() => {
+    try {
+      return sessionStorage.getItem('ukart_splash_shown') !== '1';
+    } catch {
+      return true;
+    }
+  });
+  const finishSplash = () => {
+    try {
+      sessionStorage.setItem('ukart_splash_shown', '1');
+    } catch {}
+    setShowSplash(false);
+  };
+  const location = useLocation();
+  const isRiderPath = location.pathname.startsWith('/rider');
+  const isStaffPath = location.pathname.startsWith('/admin') || location.pathname.startsWith('/staff');
+  useEffect(() => {
+    const ref = new URLSearchParams(window.location.search).get('ref');
+    if (ref) {
+      localStorage.setItem('ukart_ref', ref);
+      const url = new URL(window.location.href);
+      url.searchParams.delete('ref');
+      window.history.replaceState({}, '', url.pathname + url.search);
+    }
+  }, []);
+
+  // Restore customer app identity when leaving rider routes
+  useEffect(() => {
+    if (!isRiderPath) {
+      document.title = 'Ukart';
+      const manifest = document.querySelector('link[rel="manifest"]');
+      if (manifest) manifest.setAttribute('href', '/manifest.json');
+      const themeColor = document.querySelector('meta[name="theme-color"]');
+      if (themeColor) themeColor.setAttribute('content', '#2E7D32');
+    }
+  }, [isRiderPath]);
+  return (
+    <>
+      <AuthenticatedApp />
+      <AnimatePresence>
+        {showSplash && !isStaffPath && (
+          isRiderPath ? <RiderSplash onDone={finishSplash} /> : <Splash onDone={finishSplash} />
+        )}
+      </AnimatePresence>
+    </>
   );
 }
 
-export default App;
+function App() {
+  return (
+    <AuthProvider>
+      <ThemeProvider attribute="class" defaultTheme="light" enableSystem={false}>
+        <QueryClientProvider client={queryClientInstance}>
+          <Router>
+            <ScrollToTop />
+            <AppShell />
+          </Router>
+          <Toaster />
+        </QueryClientProvider>
+      </ThemeProvider>
+    </AuthProvider>
+  )
+}
+
+export default App
