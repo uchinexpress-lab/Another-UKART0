@@ -1,13 +1,13 @@
 import React from 'react';
 import { motion } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
-import { ArrowRight, Package, Truck, PiggyBank } from 'lucide-react';
+import { ArrowRight, Package } from 'lucide-react';
 import { Image } from '@/components/ui/image';
 
 const badgeColors = {
-  'Budget Friendly': 'bg-blue-100 text-blue-700',
-  'Time Saver': 'bg-amber-100 text-amber-700',
-  'Best Value': 'bg-[#2E7D32] text-white'
+  'Budget Friendly': 'bg-white/90 text-blue-700 backdrop-blur-sm',
+  'Time Saver': 'bg-white/90 text-amber-700 backdrop-blur-sm',
+  'Best Value': 'bg-[#1B7A43] text-white'
 };
 
 export default function PackageCard({ pkg, className }) {
@@ -20,91 +20,96 @@ export default function PackageCard({ pkg, className }) {
   return (
     <motion.div
       whileTap={{ scale: 0.97 }}
-      transition={{ type: 'spring', stiffness: 400, damping: 20 }}
+      transition={{ type: 'spring', stiffness: 400, damping: 22 }}
       onClick={() => navigate(`/package/${pkg.id}`)}
-      className={`${widthClass} bg-card rounded-2xl border border-border overflow-hidden shadow-sm cursor-pointer flex flex-col`}
+      className={`${widthClass} bg-white rounded-3xl overflow-hidden shadow-[0_6px_24px_rgba(15,61,36,0.05)] cursor-pointer flex flex-col justify-between transition-shadow hover:shadow-[0_8px_28px_rgba(15,61,36,0.08)]`}
     >
-      <div className="relative h-24 bg-gradient-to-br from-[#E8F5E9] to-[#F1F8F1] flex items-center justify-center overflow-hidden">
+      {/* Top Image Container */}
+      <div className="relative h-28 bg-[#F4F7F5] flex items-center justify-center overflow-hidden">
         {pkg.image ? (
           <Image
             src={pkg.image}
             alt={pkg.name}
-            fittingType="contain"
-            className="w-full h-full object-contain"
+            fittingType="cover"
+            className="w-full h-full object-cover"
           />
         ) : (
-          <div className="flex flex-col items-center justify-center text-[#2E9E44]">
-            <Package className="w-7 h-7 opacity-40" />
+          <div className="flex flex-col items-center justify-center text-[#1B7A43]">
+            <Package className="w-7 h-7 opacity-35" />
             <span className="text-lg font-bold opacity-20 mt-0.5">
               {(pkg.name || '?').charAt(0)}
             </span>
           </div>
         )}
+
+        {/* Top-left Promo Badge (if present) */}
         {pkg.badge && (
           <span
-            className={`absolute top-1.5 left-1.5 text-[9px] font-bold px-2 py-0.5 rounded-full ${
-              badgeColors[pkg.badge] || 'bg-gray-100 text-gray-700'
+            className={`absolute top-2 left-2 text-[9px] font-bold px-2 py-0.5 rounded-full shadow-xs ${
+              badgeColors[pkg.badge] || 'bg-white/90 text-gray-800 backdrop-blur-sm'
             }`}
           >
             {pkg.badge}
           </span>
         )}
+
+        {/* Top-right Floating Item Count Pill */}
+        {!isLivestock && (
+          <span className="absolute top-2 right-2 bg-[#0F3D24]/80 backdrop-blur-md text-white text-[9px] font-medium px-2 py-0.5 rounded-full">
+            {pkg.item_count ?? 0} items
+          </span>
+        )}
       </div>
 
-      <div className="p-2.5 flex-1 flex flex-col justify-between">
+      {/* Card Content */}
+      <div className="p-3.5 flex-1 flex flex-col justify-between">
         <div>
-          <h3 className="font-bold text-card-foreground text-[13px] leading-tight mb-0.5 line-clamp-1">
+          <h3 className="font-bold text-gray-900 text-[14px] leading-snug line-clamp-1">
             {pkg.name}
           </h3>
-          <p className="text-[11px] text-gray-500 mb-1.5 line-clamp-1">
-            {pkg.description}
-          </p>
-          {isLivestock ? (
-            <div className="flex items-center gap-1 mb-2 text-[10px] text-amber-700 font-medium">
-              <Truck className="w-3 h-3 shrink-0" />
-              <span>
+
+          {/* Single Clean Status Tag */}
+          <div className="mt-1.5 mb-3">
+            {isLivestock ? (
+              <span className="inline-block bg-amber-50 text-amber-800 text-[10px] font-medium px-2 py-0.5 rounded-md">
                 Delivery: ₦{Number(pkg.delivery_fee || 0).toLocaleString()}
               </span>
-            </div>
-          ) : (
-            <div className="space-y-0.5 mb-2">
-              <div className="flex items-center gap-1 text-[10px] text-gray-500">
-                <Package className="w-3 h-3 shrink-0" />
-                <span>{pkg.item_count ?? 0} items included</span>
-              </div>
-              <div className="flex items-center gap-1 text-[10px] font-semibold text-[#2E7D32]">
-                <PiggyBank className="w-3 h-3 shrink-0" />
-                <span>Pay Small-Small available</span>
-              </div>
-            </div>
-          )}
+            ) : (
+              <span className="inline-block bg-[#EBF6EF] text-[#1B7A43] text-[10px] font-semibold px-2 py-0.5 rounded-md">
+                Pay Small-Small
+              </span>
+            )}
+          </div>
         </div>
 
-        <div className="flex items-center justify-between pt-2 border-t border-border/50">
+        {/* Bottom Price & Circular Action Row */}
+        <div className="flex items-end justify-between gap-1">
           <div>
-            <span className="text-[9px] text-gray-400 block leading-none">
+            <span className="text-[10px] text-gray-400 block leading-none mb-1">
               {isLivestock ? 'Price' : 'Starting from'}
             </span>
-            <div className="flex items-baseline gap-1 mt-0.5">
-              <span className="text-[13px] font-bold text-[#2E7D32]">
+            <div className="flex flex-col">
+              <span className="text-[15px] font-extrabold text-gray-900 leading-none">
                 ₦{displayPrice.toLocaleString()}
               </span>
               {oldPrice > displayPrice && (
-                <span className="text-[10px] text-gray-400 line-through">
+                <span className="text-[10px] text-gray-400 line-through mt-0.5">
                   ₦{oldPrice.toLocaleString()}
                 </span>
               )}
             </div>
           </div>
+
           <button
             type="button"
+            aria-label={`View ${pkg.name}`}
             onClick={(e) => {
               e.stopPropagation();
               navigate(`/package/${pkg.id}`);
             }}
-            className="flex items-center gap-1 bg-[#2E7D32] text-white text-[10px] font-semibold px-2.5 py-1 rounded-full hover:bg-[#1B5E20] transition-all active:scale-95"
+            className="w-8 h-8 rounded-full bg-[#1B7A43] text-white flex items-center justify-center shrink-0 hover:bg-[#0F3D24] transition-colors active:scale-90 shadow-xs"
           >
-            View <ArrowRight className="w-3 h-3" />
+            <ArrowRight className="w-4 h-4 stroke-[2.2]" />
           </button>
         </div>
       </div>
