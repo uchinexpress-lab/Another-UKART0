@@ -52,7 +52,6 @@ const OrderDetail = lazy(() => import('@/pages/OrderDetail'));
 const PaymentSuccess = lazy(() => import('@/pages/PaymentSuccess'));
 const PaymentCallback = lazy(() => import('@/pages/PaymentCallback'));
 const Profile = lazy(() => import('@/pages/Profile'));
-const Search = lazy(() => import('@/pages/Search'));
 const Offers = lazy(() => import('@/pages/Offers'));
 const Support = lazy(() => import('@/pages/Support'));
 const About = lazy(() => import('@/pages/About'));
@@ -66,10 +65,6 @@ const Settings = lazy(() => import('@/pages/Settings'));
 const Track = lazy(() => import('@/pages/Track'));
 const TrackOrder = lazy(() => import('@/pages/TrackOrder'));
 const PaymentMethods = lazy(() => import('@/pages/PaymentMethods'));
-const AdminOrders = lazy(() => import('@/pages/AdminOrders'));
-const AdminTickets = lazy(() => import('@/pages/AdminTickets'));
-const AdminNotificationSettings = lazy(() => import('@/pages/AdminNotificationSettings'));
-const AdminStockUp = lazy(() => import('@/pages/AdminStockUp'));
 const StockUpDashboard = lazy(() => import('@/pages/StockUpDashboard'));
 const StockUpNew = lazy(() => import('@/pages/StockUpNew'));
 const TicketChat = lazy(() => import('@/pages/TicketChat'));
@@ -134,11 +129,7 @@ const AuthenticatedApp = () => {
         <Route path="/staff/login" element={<StaffThemeProvider><StaffLogin /></StaffThemeProvider>} />
         <Route path="/staff/*" element={<StaffThemeProvider><StaffApp /></StaffThemeProvider>} />
         <Route path="/rider/*" element={<RiderApp />} />
-        <Route path="/admin" element={<ProtectedRoute requireAdmin><Admin /></ProtectedRoute>} />
-        <Route path="/admin/orders" element={<ProtectedRoute requireAdmin><AdminOrders /></ProtectedRoute>} />
-        <Route path="/admin/tickets" element={<ProtectedRoute requireAdmin><AdminTickets /></ProtectedRoute>} />
-        <Route path="/admin/settings" element={<ProtectedRoute requireAdmin><AdminNotificationSettings /></ProtectedRoute>} />
-       
+        <Route path="/admin/*" element={<StaffThemeProvider><Admin /></StaffThemeProvider>} />
         <Route element={<Layout />}>
           <Route path="/" element={<Home />} />
           <Route path="/package/:id" element={<PackageDetail />} />
@@ -155,7 +146,6 @@ const AuthenticatedApp = () => {
           <Route path="/orders/:id" element={<OrderDetail />} />
           <Route path="/orders/:id/payment-success" element={<PaymentSuccess />} />
           <Route path="/profile" element={<Profile />} />
-          <Route path="/search" element={<Search />} />
           <Route path="/offers" element={<Offers />} />
           <Route path="/support" element={<Support />} />
           <Route path="/tickets" element={<MyTickets />} />
