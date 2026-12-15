@@ -34,7 +34,7 @@ export default function MealKitCard({ pkg, className }) {
       onClick={() => navigate(`/package/${pkg.id}`)}
       className={`${
         className || 'w-full'
-      } bg-white rounded-3xl overflow-hidden shadow-[0_6px_24px_rgba(15,61,36,0.05)] cursor-pointer flex flex-col justify-between h-full transition-shadow hover:shadow-[0_8px_28px_rgba(15,61,36,0.08)]`}
+      } bg-white rounded-2xl overflow-hidden shadow-[0_4px_18px_rgba(15,61,36,0.05)] cursor-pointer flex flex-col transition-shadow hover:shadow-[0_6px_22px_rgba(15,61,36,0.08)]`}
     >
       {/* Top Crisp Image Container */}
       <div className="relative h-28 bg-[#F4F7F5] overflow-hidden">
@@ -65,29 +65,27 @@ export default function MealKitCard({ pkg, className }) {
         </span>
       </div>
 
-      {/* Card Body */}
-      <div className="p-3.5 flex flex-col flex-1 justify-between">
-        <div>
-          <h3 className="font-bold text-gray-900 text-[14px] leading-snug line-clamp-1">
-            {pkg.name}
-          </h3>
+      {/* Compact Card Body */}
+      <div className="p-3">
+        <h3 className="font-bold text-gray-900 text-[13.5px] leading-snug line-clamp-1">
+          {pkg.name}
+        </h3>
 
-          {/* Clean Serving Size Tag */}
-          <div className="mt-1.5 mb-3">
-            <span className="inline-flex items-center gap-1 bg-[#EBF6EF] text-[#1B7A43] text-[10px] font-semibold px-2 py-0.5 rounded-md">
-              <Users className="w-3 h-3 shrink-0" />
-              <span>{pkg.serves || 'Serves 4–6'}</span>
-            </span>
-          </div>
+        {/* Clean Serving Size Tag */}
+        <div className="mt-1 mb-2.5">
+          <span className="inline-flex items-center gap-1 bg-[#EBF6EF] text-[#1B7A43] text-[10px] font-semibold px-2 py-0.5 rounded-md">
+            <Users className="w-3 h-3 shrink-0" />
+            <span>{pkg.serves || 'Serves 4–6'}</span>
+          </span>
         </div>
 
         {/* Bottom Price & Circular Action Row */}
-        <div className="flex items-end justify-between gap-1">
+        <div className="flex items-center justify-between gap-1">
           <div>
-            <span className="text-[10px] text-gray-400 block leading-none mb-1">
+            <span className="text-[9.5px] text-gray-400 block leading-none mb-0.5">
               Kit price
             </span>
-            <span className="text-[15px] font-extrabold text-gray-900 leading-none block">
+            <span className="text-[14px] font-extrabold text-gray-900 leading-none block">
               ₦{displayPrice.toLocaleString()}
             </span>
           </div>
@@ -101,7 +99,7 @@ export default function MealKitCard({ pkg, className }) {
             }}
             className="w-8 h-8 rounded-full bg-[#1B7A43] text-white flex items-center justify-center shrink-0 hover:bg-[#0F3D24] transition-colors active:scale-90 shadow-xs"
           >
-            <ArrowRight className="w-4 h-4 stroke-[2.2]" />
+            <ArrowRight className="w-3.5 h-3.5 stroke-[2.2]" />
           </button>
         </div>
       </div>
