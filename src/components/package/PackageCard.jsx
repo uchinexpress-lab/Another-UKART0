@@ -1,4 +1,3 @@
-
 import React from 'react';
 import { motion } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
@@ -20,13 +19,12 @@ export default function PackageCard({ pkg, className }) {
 
   return (
     <motion.div
-      whileTap={{ scale: 0.98 }}
+      whileTap={{ scale: 0.97 }}
       transition={{ type: 'spring', stiffness: 400, damping: 20 }}
       onClick={() => navigate(`/package/${pkg.id}`)}
-      className={`${widthClass} bg-card rounded-xl border border-border overflow-hidden shadow-sm cursor-pointer flex flex-col`}
+      className={`${widthClass} bg-card rounded-2xl border border-border overflow-hidden shadow-sm cursor-pointer flex flex-col`}
     >
-      {/* Compact image */}
-      <div className="relative h-[76px] bg-gradient-to-br from-[#E8F5E9] to-[#F1F8F1] flex items-center justify-center overflow-hidden">
+      <div className="relative h-24 bg-gradient-to-br from-[#E8F5E9] to-[#F1F8F1] flex items-center justify-center overflow-hidden">
         {pkg.image ? (
           <Image
             src={pkg.image}
@@ -36,43 +34,45 @@ export default function PackageCard({ pkg, className }) {
           />
         ) : (
           <div className="flex flex-col items-center justify-center text-[#2E9E44]">
-            <Package className="w-6 h-6 opacity-40" />
+            <Package className="w-7 h-7 opacity-40" />
+            <span className="text-lg font-bold opacity-20 mt-0.5">
+              {(pkg.name || '?').charAt(0)}
+            </span>
           </div>
         )}
-
         {pkg.badge && (
-          <span className={`absolute top-1 left-1 text-[8px] font-bold px-1.5 py-0.5 rounded-full ${
-            badgeColors[pkg.badge] || 'bg-gray-100 text-gray-700'
-          }`}>
+          <span
+            className={`absolute top-1.5 left-1.5 text-[9px] font-bold px-2 py-0.5 rounded-full ${
+              badgeColors[pkg.badge] || 'bg-gray-100 text-gray-700'
+            }`}
+          >
             {pkg.badge}
           </span>
         )}
       </div>
 
-      {/* Compact card information */}
-      <div className="p-2 flex-1 flex flex-col justify-between">
+      <div className="p-2.5 flex-1 flex flex-col justify-between">
         <div>
-          <h3 className="font-bold text-card-foreground text-[12px] leading-tight mb-0.5 line-clamp-1">
+          <h3 className="font-bold text-card-foreground text-[13px] leading-tight mb-0.5 line-clamp-1">
             {pkg.name}
           </h3>
-
-          <p className="text-[10px] text-gray-500 mb-1 line-clamp-1">
+          <p className="text-[11px] text-gray-500 mb-1.5 line-clamp-1">
             {pkg.description}
           </p>
-
           {isLivestock ? (
-            <div className="flex items-center gap-1 mb-1.5 text-[9px] text-amber-700 font-medium">
+            <div className="flex items-center gap-1 mb-2 text-[10px] text-amber-700 font-medium">
               <Truck className="w-3 h-3 shrink-0" />
-              <span>Delivery: ₦{Number(pkg.delivery_fee || 0).toLocaleString()}</span>
+              <span>
+                Delivery: ₦{Number(pkg.delivery_fee || 0).toLocaleString()}
+              </span>
             </div>
           ) : (
-            <div className="space-y-1 mb-1.5">
-              <div className="flex items-center gap-1 text-[9px] text-gray-500">
+            <div className="space-y-0.5 mb-2">
+              <div className="flex items-center gap-1 text-[10px] text-gray-500">
                 <Package className="w-3 h-3 shrink-0" />
                 <span>{pkg.item_count ?? 0} items included</span>
               </div>
-
-              <div className="flex items-center gap-1 text-[9px] font-semibold text-[#2E7D32]">
+              <div className="flex items-center gap-1 text-[10px] font-semibold text-[#2E7D32]">
                 <PiggyBank className="w-3 h-3 shrink-0" />
                 <span>Pay Small-Small available</span>
               </div>
@@ -80,33 +80,29 @@ export default function PackageCard({ pkg, className }) {
           )}
         </div>
 
-        {/* Compact pricing and action */}
-        <div className="flex items-center justify-between gap-1 pt-1.5 border-t border-border/50">
-          <div className="min-w-0">
-            <span className="text-[8px] text-gray-400 block leading-none">
+        <div className="flex items-center justify-between pt-2 border-t border-border/50">
+          <div>
+            <span className="text-[9px] text-gray-400 block leading-none">
               {isLivestock ? 'Price' : 'Starting from'}
             </span>
-
-            <div className="flex flex-wrap items-baseline gap-1 mt-0.5">
-              <span className="text-[12px] font-bold text-[#2E7D32]">
-                ₦{Number(displayPrice).toLocaleString()}
+            <div className="flex items-baseline gap-1 mt-0.5">
+              <span className="text-[13px] font-bold text-[#2E7D32]">
+                ₦{displayPrice.toLocaleString()}
               </span>
-
               {oldPrice > displayPrice && (
-                <span className="text-[9px] text-gray-400 line-through">
-                  ₦{Number(oldPrice).toLocaleString()}
+                <span className="text-[10px] text-gray-400 line-through">
+                  ₦{oldPrice.toLocaleString()}
                 </span>
               )}
             </div>
           </div>
-
           <button
             type="button"
             onClick={(e) => {
               e.stopPropagation();
               navigate(`/package/${pkg.id}`);
             }}
-            className="flex items-center gap-1 shrink-0 bg-[#2E7D32] text-white text-[9px] font-semibold px-2 py-1.5 rounded-full hover:bg-[#1B5E20] transition-all active:scale-95"
+            className="flex items-center gap-1 bg-[#2E7D32] text-white text-[10px] font-semibold px-2.5 py-1 rounded-full hover:bg-[#1B5E20] transition-all active:scale-95"
           >
             View <ArrowRight className="w-3 h-3" />
           </button>
