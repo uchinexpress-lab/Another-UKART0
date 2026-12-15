@@ -42,7 +42,6 @@ export default function PackageDetail() {
   const [loading, setLoading] = useState(true);
   const [showAllItems, setShowAllItems] = useState(true);
 
-  // Pay Small-Small Drawer State
   const [showPlanModal, setShowPlanModal] = useState(false);
   const [durationMonths, setDurationMonths] = useState(1);
   const [frequency, setFrequency] = useState('daily');
@@ -79,13 +78,11 @@ export default function PackageDetail() {
   const deliveryFee = getStockUpDeliveryFee(totalPrice);
   const totalTarget = totalPrice + deliveryFee;
 
-  // Enforce >= ₦500/day rule: automatically reduce max days if totalTarget / 500 < selected days
   const requestedDays = durationMonths === 2 ? 60 : 30;
   const maxAllowedDays = totalTarget > 0 ? Math.max(1, Math.floor(totalTarget / 500)) : 30;
   const effectiveDays = Math.min(requestedDays, maxAllowedDays);
   const wasTimeReduced = effectiveDays < requestedDays;
 
-  // Calculate split strictly on the remaining balance after today's first deposit
   const safeFirstDeposit = Math.min(Math.max(500, Number(firstDeposit) || 500), totalTarget);
   const remainingAfterFirst = Math.max(0, totalTarget - safeFirstDeposit);
   const remainingDays = Math.max(1, effectiveDays - 1);
@@ -343,7 +340,7 @@ export default function PackageDetail() {
         )}
       </div>
 
-      {/* Included Items Card */}
+            {/* Included Items Card */}
       {pkg.items?.length > 0 && (
         <div className="px-4 mt-3">
           <div className="bg-white rounded-2xl p-3.5 shadow-[0_2px_12px_rgba(15,61,36,0.03)]">
