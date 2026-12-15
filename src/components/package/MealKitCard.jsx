@@ -36,30 +36,30 @@ export default function MealKitCard({ pkg, className }) {
         className || 'w-full'
       } bg-white rounded-2xl overflow-hidden shadow-[0_3px_14px_rgba(15,61,36,0.05)] cursor-pointer flex flex-col`}
     >
-      {/* Compact Top Image Container */}
-      <div className="relative h-22 bg-[#F4F7F5] overflow-hidden">
+      {/* Fixed 115px Image Container so the full meal kit photo shows clearly */}
+      <div className="relative h-[115px] w-full bg-[#F4F7F5] overflow-hidden shrink-0">
         {pkg.image ? (
           <Image
             src={pkg.image}
             alt={pkg.name}
             fittingType="cover"
-            className="w-full h-full object-cover"
+            className="w-full h-full object-cover object-center"
           />
         ) : (
           <div className="w-full h-full flex items-center justify-center bg-[#EBF6EF]">
-            <ShoppingBag className="w-6 h-6 text-[#1B7A43]/40" />
+            <ShoppingBag className="w-7 h-7 text-[#1B7A43]/40" />
           </div>
         )}
 
         {/* Top-left Category Pill */}
-        <span className="absolute top-1.5 left-1.5 bg-[#0F3D24]/85 backdrop-blur-md text-white text-[8.5px] font-semibold px-1.5 py-0.5 rounded-full">
+        <span className="absolute top-2 left-2 bg-[#0F3D24]/85 backdrop-blur-md text-white text-[9px] font-semibold px-2 py-0.5 rounded-full">
           Meal Kit
         </span>
 
         {/* Top-right Stock Status Pill */}
-        <span className="absolute top-1.5 right-1.5 flex items-center gap-1 bg-white/90 backdrop-blur-md px-1.5 py-0.5 rounded-full shadow-2xs">
+        <span className="absolute top-2 right-2 flex items-center gap-1 bg-white/90 backdrop-blur-md px-2 py-0.5 rounded-full shadow-2xs">
           <span className={`w-1.5 h-1.5 rounded-full ${stock.dot}`} />
-          <span className={`text-[8.5px] font-bold ${stock.text}`}>
+          <span className={`text-[9px] font-bold ${stock.text}`}>
             {stock.label}
           </span>
         </span>
