@@ -273,77 +273,6 @@ export default function PackageDetail() {
   return (
     <div className="min-h-screen bg-[#F7F8FA] pb-28">
       {/* Full-View Hero Image Stage */}
-      <div className="relative h-52 bg-gradient-to-b from-[#EBF4EE] to-[#F4F7F5] px-4 pt-3 pb-7 flex items-center justify-center">
-        <Image
-          src={pkg.image}
-          alt={pkg.name}
-          className="w-full h-full object-contain drop-shadow-sm"
-          fittingType="contain"
-        />
-      </div>
-
-      {/* Curved White Main Sheet Overlapping Hero */}
-      <div className="-mt-5 relative z-10 bg-white rounded-t-3xl px-4 pt-5 pb-4 shadow-[0_-4px_20px_rgba(15,61,36,0.04)]">
-        {/* Top Meta Row */}
-        <div className="flex items-center gap-2 mb-2">
-          {pkg.badge ? (
-            <span className="bg-[#EBF6EF] text-[#1B7A43] text-[10px] font-bold px-2.5 py-0.5 rounded-full">
-              {pkg.badge}
-            </span>
-          ) : (
-            <span className="bg-[#EBF6EF] text-[#1B7A43] text-[10px] font-bold px-2.5 py-0.5 rounded-full">
-              Curated Bundle
-            </span>
-          )}
-          {pkg.delivery_time && (
-            <span className="flex items-center gap-1 text-[11px] text-gray-500 ml-auto font-medium">
-              <Clock className="w-3.5 h-3.5 text-[#1B7A43]" /> {pkg.delivery_time}
-            </span>
-          )}
-        </div>
-
-        {/* Title & Subtitle */}
-        <h1 className="text-[19px] font-extrabold text-gray-900 leading-snug tracking-tight">
-          {pkg.name}
-        </h1>
-        {pkg.description && (
-          <p className="text-xs text-gray-500 mt-1 leading-relaxed">
-            {pkg.description}
-          </p>
-        )}
-
-        {/* Price & Savings Row */}
-        <div className="flex items-center gap-2.5 mt-3 pt-3 border-t border-gray-100">
-          <span className="text-xl font-extrabold text-gray-900">
-            ₦{totalPrice.toLocaleString()}
-          </span>
-          {originalTotal > totalPrice && (
-            <span className="text-xs text-gray-400 line-through">
-              ₦{originalTotal.toLocaleString()}
-            </span>
-          )}
-          {savings > 0 && (
-            <span className="ml-auto bg-[#EBF6EF] text-[#1B7A43] text-[11px] font-bold px-2.5 py-1 rounded-full">
-              Save ₦{savings.toLocaleString()}
-            </span>
-          )}
-        </div>
-
-        {/* Livestock Delivery Notice */}
-        {isLivestock && (
-          <div className="mt-3 p-3 rounded-2xl bg-amber-50/80 border border-amber-200/70 flex items-center gap-2.5 text-xs text-amber-900 font-medium">
-            <Truck className="w-4 h-4 text-amber-700 shrink-0" />
-            <span>
-              Dedicated Livestock Delivery Fee:{' '}
-              <strong>₦{livestockDeliveryFee.toLocaleString()}</strong>
-            </span>
-          </div>
-        )}
-      </div>
-
-  return (
-    <div className="min-h-screen bg-[#F7F8FA] pb-28">
-      {/* Full-View Hero Image Stage */}
       <div className="relative bg-gradient-to-b from-[#EBF4EE] to-[#F4F7F5] px-4 pt-3 pb-8">
         <div className="h-44 w-full">
           <Image
@@ -545,3 +474,257 @@ export default function PackageDetail() {
           </button>
         </div>
       </div>
+
+      {/* Inline Pay Small-Small Slide-Up Drawer */}
+      {showPlanModal && (
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <form
+            onSubmit={handleStartPlan}
+            className="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl p-5 space-y-3.5 shadow-2xl max-h-[90vh] overflow-y-auto"
+          >
+            {/* Modal Header */}
+            <div className="flex items-center justify-between pb-1">
+              <div>
+                <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-[#1B7A43]">
+                  <PiggyBank className="w-3.5 h-3.5" /> Pay Small-Small
+                </span>
+                <h3 className="text-base font-extrabold text-gray-900 leading-tight mt-0.5">
+                  {pkg.name}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowPlanModal(false)}
+                className="w-8 h-8 rounded-full bg-[#F4F7F5] hover:bg-gray-200 text-gray-600 flex items-center justify-center transition-colors"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* 1. Plan Duration Segmented Control */}
+            <div>
+              <label className="block text-[10px] font-bold uppercase tracking-wider text-gray-400 mb-1.5">
+                1. Plan Duration (Max 2 Months • Min ₦500/day)
+              </label>
+              <div className="grid grid-cols-2 gap-1.5 bg-[#F4F7F5] p-1 rounded-2xl">
+                {[
+                  { months: 1, label: '1 Month (30 Days)' },
+                  { months: 2, label: '2 Months (60 Days)' },
+                ].map((opt) => (
+                  <button
+                    type="button"
+                    key={opt.months}
+                    onClick={() => setDurationMonths(opt.months)}
+                    className={`py-2 rounded-xl text-xs font-bold transition-all ${
+                      durationMonths === opt.months
+                        ? 'bg-[#1B7A43] text-white shadow-xs'
+                        : 'text-gray-600 hover:text-gray-900'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+              {wasTimeReduced && (
+                <p className="text-[10px] text-amber-800 bg-amber-50 rounded-xl px-3 py-1.5 mt-1.5">
+                  Adjusted to <strong>{effectiveDays} days</strong> so your daily split stays at least{' '}
+                  <strong>₦500/day</strong> with zero extra days.
+                </p>
+              )}
+            </div>
+
+            {/* 2. Remaining Balance Split Segmented Control */}
+            <div>
+              <label className="block text-[10px] font-bold uppercase tracking-wider text-gray-400 mb-1.5">
+                2. Remaining Balance Split
+              </label>
+              <div className="grid grid-cols-2 gap-1.5 bg-[#F4F7F5] p-1 rounded-2xl">
+                {[
+                  { key: 'daily', label: `Daily (${remainingDays} days)` },
+                  { key: 'weekly', label: `Weekly (${remainingWeeks} wks)` },
+                ].map((opt) => (
+                  <button
+                    type="button"
+                    key={opt.key}
+                    onClick={() => setFrequency(opt.key)}
+                    className={`py-2 rounded-xl text-xs font-bold transition-all ${
+                      frequency === opt.key
+                        ? 'bg-[#1B7A43] text-white shadow-xs'
+                        : 'text-gray-600 hover:text-gray-900'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Transparent Price + Delivery Breakdown Card */}
+            <div className="rounded-2xl bg-[#EBF6EF] p-3.5 space-y-2">
+              <div className="text-center">
+                {remainingAfterFirst > 0 ? (
+                  <p className="text-lg font-extrabold text-[#0F3D24] leading-tight">
+                    ₦{splitAmount.toLocaleString()}{' '}
+                    <span className="text-xs font-bold text-[#1B7A43]">
+                      / {frequency === 'weekly' ? 'week' : 'day'} ({splitCount} left)
+                    </span>
+                  </p>
+                ) : (
+                  <p className="text-sm font-extrabold text-[#1B7A43]">Paid in full today!</p>
+                )}
+              </div>
+
+              {/* Explicit Itemized Breakdown */}
+              <div className="bg-white/80 rounded-xl p-2.5 space-y-1 text-[11px]">
+                <div className="flex justify-between text-gray-600">
+                  <span>Bundle Price</span>
+                  <span className="font-semibold text-gray-900">₦{totalPrice.toLocaleString()}</span>
+                </div>
+                <div className="flex justify-between text-gray-600">
+                  <span>Stock-Up Delivery Fee</span>
+                  <span className="font-semibold text-gray-900">
+                    {deliveryFee > 0 ? `₦${deliveryFee.toLocaleString()}` : 'FREE'}
+                  </span>
+                </div>
+                <div className="flex justify-between text-gray-800 font-bold pt-1 border-t border-gray-200/70">
+                  <span>Total Target (incl. Delivery)</span>
+                  <span>₦{totalTarget.toLocaleString()}</span>
+                </div>
+                <div className="flex justify-between text-[#1B7A43] font-bold">
+                  <span>Remaining after ₦{safeFirstDeposit.toLocaleString()} deposit</span>
+                  <span>₦{remainingAfterFirst.toLocaleString()}</span>
+                </div>
+              </div>
+
+              <p className="text-[10px] text-[#0F3D24]/80 flex items-center justify-center gap-1 font-medium">
+                <ShieldCheck className="w-3.5 h-3.5 text-[#1B7A43] shrink-0" />
+                Price locked {effectiveDays} days • Delivers 1–3 days after completion
+              </p>
+            </div>
+            {/* Deposit & Delivery Zone */}
+            <div className="grid grid-cols-2 gap-2.5">
+              <div>
+                <label className="block text-[10px] font-bold uppercase tracking-wider text-gray-400 mb-1">
+                  First Deposit (Min ₦500)
+                </label>
+                <input
+                  type="number"
+                  min={500}
+                  max={totalTarget}
+                  value={firstDeposit}
+                  onChange={(e) => setFirstDeposit(Number(e.target.value))}
+                  className="w-full rounded-xl bg-[#F4F7F5] border-0 px-3 py-2.5 text-xs font-bold text-gray-900 focus:ring-2 focus:ring-[#1B7A43]"
+                  required
+                />
+              </div>
+              <div>
+                <label className="block text-[10px] font-bold uppercase tracking-wider text-gray-400 mb-1">
+                  Delivery Area
+                </label>
+                <select
+                  value={zone}
+                  onChange={(e) => setZone(e.target.value)}
+                  className="w-full rounded-xl bg-[#F4F7F5] border-0 px-3 py-2.5 text-xs font-semibold text-gray-900 focus:ring-2 focus:ring-[#1B7A43]"
+                >
+                  <option value="island">Lagos Island</option>
+                  <option value="mainland">Lagos Mainland</option>
+                </select>
+              </div>
+            </div>
+
+            {/* Date & Phone */}
+            <div className="grid grid-cols-2 gap-2.5">
+              <div>
+                <label className="text-[10px] font-bold uppercase tracking-wider text-gray-400 flex items-center gap-1 mb-1">
+                  <Calendar className="w-3 h-3 text-[#1B7A43]" /> Est. Delivery
+                </label>
+                <input
+                  type="date"
+                  min={addDaysISO(1)}
+                  max={addDaysISO(effectiveDays + 15)}
+                  value={deliveryDate}
+                  onChange={(e) => setDeliveryDate(e.target.value)}
+                  className="w-full rounded-xl bg-[#F4F7F5] border-0 px-3 py-2.5 text-xs font-semibold text-gray-900 focus:ring-2 focus:ring-[#1B7A43]"
+                  required
+                />
+              </div>
+              <div>
+                <label className="text-[10px] font-bold uppercase tracking-wider text-gray-400 flex items-center gap-1 mb-1">
+                  <Phone className="w-3 h-3 text-[#1B7A43]" /> Phone
+                </label>
+                <input
+                  type="tel"
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  placeholder="0803 123 4567"
+                  className="w-full rounded-xl bg-[#F4F7F5] border-0 px-3 py-2.5 text-xs font-semibold text-gray-900 focus:ring-2 focus:ring-[#1B7A43]"
+                  required
+                />
+              </div>
+            </div>
+
+            {/* Address */}
+            <div>
+              <label className="text-[10px] font-bold uppercase tracking-wider text-gray-400 flex items-center gap-1 mb-1">
+                <MapPin className="w-3 h-3 text-[#1B7A43]" /> Delivery Address & Landmark
+              </label>
+              <input
+                type="text"
+                value={address}
+                onChange={(e) => setAddress(e.target.value)}
+                placeholder="Street address & nearest landmark"
+                className="w-full rounded-xl bg-[#F4F7F5] border-0 px-3 py-2.5 text-xs font-medium text-gray-900 focus:ring-2 focus:ring-[#1B7A43]"
+                required
+              />
+            </div>
+
+            {/* Auto-debit & Wallet Toggles */}
+            {remainingAfterFirst > 0 && (
+              <label className="flex items-center justify-between bg-[#F4F7F5] rounded-xl px-3 py-2.5 text-[11px] font-semibold text-gray-800 cursor-pointer">
+                <span>
+                  Auto-debit ₦{dailyDebitForPlan.toLocaleString()}/day from Grocery Wallet
+                </span>
+                <input
+                  type="checkbox"
+                  checked={autoDebit}
+                  onChange={(e) => setAutoDebit(e.target.checked)}
+                  className="w-4 h-4 accent-[#1B7A43] rounded"
+                />
+              </label>
+            )}
+
+            {walletBalance >= 500 && (
+              <label className="flex items-center justify-between bg-[#EBF6EF] rounded-xl px-3 py-2.5 text-[11px] font-bold text-[#0F3D24] cursor-pointer">
+                <span className="flex items-center gap-1.5">
+                  <Wallet className="w-3.5 h-3.5 text-[#1B7A43]" />
+                  Use Wallet (₦{walletBalance.toLocaleString()})
+                </span>
+                <input
+                  type="checkbox"
+                  checked={useWalletForFirst}
+                  onChange={(e) => setUseWalletForFirst(e.target.checked)}
+                  className="w-4 h-4 accent-[#1B7A43] rounded"
+                />
+              </label>
+            )}
+
+            {/* Submit CTA */}
+            <button
+              type="submit"
+              disabled={submitting}
+              className="w-full h-11 rounded-full bg-[#1B7A43] hover:bg-[#0F3D24] text-white text-xs font-bold flex items-center justify-center gap-2 shadow-[0_4px_14px_rgba(27,122,67,0.25)] active:scale-98 transition-all"
+            >
+              {submitting ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" /> Starting Plan...
+                </>
+              ) : (
+                <>Start Plan • Pay ₦{safeFirstDeposit.toLocaleString()}</>
+              )}
+            </button>
+          </form>
+        </div>
+      )}
+    </div>
+  );
+}
