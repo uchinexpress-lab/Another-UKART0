@@ -146,8 +146,6 @@ const AuthenticatedApp = () => {
               completely separate from the customer routes below. */}
           <Route element={<Layout />}>
               <Route path="/" element={<Home />} />
-            <Route path="/stock-up" element={<StockUpDashboard />} />
-<Route path="/stock-up/new/:id" element={<StockUpNew />} />
               <Route path="/package/:id" element={<PackageDetail />} />
               <Route path="/packages" element={<Packages />} />
             <Route path="/stock-up" element={<StockUpDashboard />} />
