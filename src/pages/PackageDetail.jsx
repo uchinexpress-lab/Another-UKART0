@@ -75,13 +75,31 @@ export default function PackageDetail() {
     });
   }, [id]);
 
-  const totalPrice = pkg?.total_price ?? pkg?.starting_price ?? 0;
+   const totalPrice = pkg?.total_price ?? pkg?.starting_price ?? 0;
   const deliveryFee = getStockUpDeliveryFee(totalPrice);
   const totalTarget = totalPrice + deliveryFee;
-  const totalDays = durationMonths === 2 ? 60 : 30;
-  const totalInstallments = frequency === 'weekly' ? (durationMonths === 2 ? 8 : 4) : totalDays;
-  const splitAmount = totalTarget > 0 ? Math.max(500, Math.ceil(totalTarget / totalInstallments)) : 1000;
-  const dailyEquivalent = frequency === 'weekly' ? Math.ceil(splitAmount / 7) : splitAmount;
+
+  // Enforce >= ₦500/day rule: automatically reduce max days if totalTarget / 500 < selected days
+  const requestedDays = durationMonths === 2 ? 60 : 30;
+  const maxAllowedDays = totalTarget > 0 ? Math.max(1, Math.floor(totalTarget / 500)) : 30;
+  const effectiveDays = Math.min(requestedDays, maxAllowedDays);
+  const wasTimeReduced = effectiveDays < requestedDays;
+
+  // Calculate split strictly on the remaining balance after today's first deposit
+  const safeFirstDeposit = Math.min(Math.max(500, Number(firstDeposit) || 500), totalTarget);
+  const remainingAfterFirst = Math.max(0, totalTarget - safeFirstDeposit);
+  const remainingDays = Math.max(1, effectiveDays - 1);
+  const remainingWeeks = Math.max(1, Math.ceil(remainingDays / 7));
+
+  const splitCount = frequency === 'weekly' ? remainingWeeks : remainingDays;
+  const splitAmount =
+    remainingAfterFirst === 0
+      ? 0
+      : Math.max(500, Math.ceil(remainingAfterFirst / splitCount));
+  const dailyDebitForPlan =
+    remainingAfterFirst === 0
+      ? 0
+      : Math.max(500, Math.ceil(remainingAfterFirst / remainingDays));
 
   useEffect(() => {
     if (splitAmount >= 500) setFirstDeposit(splitAmount);
