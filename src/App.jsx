@@ -66,8 +66,6 @@ const Orders = lazy(() => import('@/pages/Orders'));
 const Order = lazy(() => import('@/pages/Order'));
 const OrderDetail = lazy(() => import('@/pages/OrderDetail'));
 const PaymentMethods = lazy(() => import('@/pages/PaymentMethods'));
-const StockUpDashboard = lazy(() => import('@/pages/StockUpDashboard'));
-const StockUpNew = lazy(() => import('@/pages/StockUpNew'));
 const Notifications = lazy(() => import('@/pages/Notifications'));
 const HelpSupport = lazy(() => import('@/pages/HelpSupport'));
 const SupportTickets = lazy(() => import('@/pages/SupportTickets'));
