@@ -267,8 +267,8 @@ export default function PackageDetail() {
       });
     }
   };
-  return (
-    <div className="min-h-screen bg-[#F7F8FA] pb-28">
+   return (
+    <div className="min-h-screen bg-[#F7F8FA] pb-16">
       {/* Full-View Hero Image Stage */}
       <div className="relative bg-gradient-to-b from-[#EBF4EE] to-[#F4F7F5] px-4 pt-3 pb-8">
         <div className="h-44 w-full">
@@ -284,7 +284,7 @@ export default function PackageDetail() {
       {/* Curved White Main Sheet Overlapping Hero */}
       <div className="-mt-5 relative z-10 bg-white rounded-t-3xl px-4 pt-5 pb-4 shadow-[0_-4px_20px_rgba(15,61,36,0.04)]">
         {/* Top Meta Row */}
-        <div className="flex items-center gap-2 mb-2">
+        <div className="flex items-center gap-2 mb-1.5">
           {pkg.badge ? (
             <span className="bg-[#EBF6EF] text-[#1B7A43] text-[10px] font-bold px-2.5 py-0.5 rounded-full">
               {pkg.badge}
@@ -322,7 +322,7 @@ export default function PackageDetail() {
             </span>
           )}
           {savings > 0 && (
-            <span className="ml-auto bg-[#EBF6EF] text-[#1B7A43] text-[11px] font-bold px-2.5 py-1 rounded-full">
+            <span className="ml-auto bg-[#EBF6EF] text-[#1B7A43] text-[11px] font-bold px-2.5 py-0.5 rounded-full">
               Save ₦{savings.toLocaleString()}
             </span>
           )}
@@ -330,7 +330,7 @@ export default function PackageDetail() {
 
         {/* Livestock Delivery Notice */}
         {isLivestock && (
-          <div className="mt-3 p-3 rounded-2xl bg-amber-50/80 border border-amber-200/70 flex items-center gap-2.5 text-xs text-amber-900 font-medium">
+          <div className="mt-3 p-2.5 rounded-2xl bg-amber-50/80 border border-amber-200/70 flex items-center gap-2 text-xs text-amber-900 font-medium">
             <Truck className="w-4 h-4 text-amber-700 shrink-0" />
             <span>
               Dedicated Livestock Delivery Fee:{' '}
@@ -338,9 +338,39 @@ export default function PackageDetail() {
             </span>
           </div>
         )}
+
+        {/* Compact Action Buttons Placed Right Before Ingredients */}
+        <div className="mt-3.5">
+          {isLivestock ? (
+            <button
+              type="button"
+              onClick={handleBuyOnce}
+              className="w-full h-9 rounded-full bg-[#1B7A43] hover:bg-[#0F3D24] text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-[0_3px_10px_rgba(27,122,67,0.2)] active:scale-95 transition-all"
+            >
+              <ShoppingBag className="w-3.5 h-3.5" /> Add to Cart • ₦{totalPrice.toLocaleString()}
+            </button>
+          ) : (
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={handleBuyOnce}
+                className="h-9 rounded-full bg-[#1B7A43] hover:bg-[#0F3D24] text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-[0_3px_10px_rgba(27,122,67,0.2)] active:scale-95 transition-all"
+              >
+                <ShoppingBag className="w-3.5 h-3.5 shrink-0" /> Buy Once
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowPlanModal(true)}
+                className="h-9 rounded-full bg-[#EBF6EF] hover:bg-[#dceee2] text-[#1B7A43] text-xs font-bold flex items-center justify-center gap-1.5 active:scale-95 transition-all"
+              >
+                <PiggyBank className="w-3.5 h-3.5 shrink-0" /> Pay Small-Small
+              </button>
+            </div>
+          )}
+        </div>
       </div>
 
-            {/* Included Items Card */}
+      {/* Included Items Card */}
       {pkg.items?.length > 0 && (
         <div className="px-4 mt-3">
           <div className="bg-white rounded-2xl p-3.5 shadow-[0_2px_12px_rgba(15,61,36,0.03)]">
@@ -389,29 +419,17 @@ export default function PackageDetail() {
         </div>
       )}
 
-      {/* Pay Small-Small Installment Card (Single Clear Entry Point) */}
+      {/* Subtle Price-Lock Guarantee Note (Fills Bottom Cleanly) */}
       {!isLivestock && (
         <div className="px-4 mt-3">
-          <div
-            onClick={() => setShowPlanModal(true)}
-            className="bg-gradient-to-br from-[#0F3D24] to-[#1B7A43] rounded-2xl p-4 text-white shadow-[0_6px_20px_rgba(15,61,36,0.14)] cursor-pointer active:scale-[0.99] transition-transform"
-          >
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <div className="inline-flex items-center gap-1 bg-white/15 backdrop-blur-xs text-white text-[10px] font-bold px-2 py-0.5 rounded-full mb-1.5">
-                  <Sparkles className="w-3 h-3" /> Pay Small-Small • Price Lock
-                </div>
-                <h3 className="text-sm font-extrabold leading-snug">
-                  Lock this price from ₦{dailyDebitForPlan.toLocaleString()}/day
-                </h3>
-                <p className="text-[11px] text-white/80 mt-0.5 leading-relaxed">
-                  Start with ₦{safeFirstDeposit.toLocaleString()} today &amp; pay in bits. Protected against price hikes for {effectiveDays} days.
-                </p>
-              </div>
-              <span className="w-8 h-8 rounded-full bg-white text-[#0F3D24] flex items-center justify-center shrink-0 mt-1">
-                <ChevronRight className="w-4 h-4 stroke-[2.5]" />
-              </span>
-            </div>
+          <div className="bg-white rounded-2xl p-3 shadow-[0_2px_12px_rgba(15,61,36,0.03)] flex items-center gap-2.5">
+            <span className="w-8 h-8 rounded-full bg-[#EBF6EF] text-[#1B7A43] flex items-center justify-center shrink-0">
+              <ShieldCheck className="w-4 h-4" />
+            </span>
+            <p className="text-[11px] text-gray-600 leading-snug">
+              <strong className="text-gray-900">Inflation-Protected Bundle:</strong> Lock this price from{' '}
+              <strong className="text-[#1B7A43]">₦{dailyDebitForPlan.toLocaleString()}/day</strong> with Pay Small-Small and get doorstep delivery once completed.
+            </p>
           </div>
         </div>
       )}
