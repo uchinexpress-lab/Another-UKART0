@@ -138,7 +138,7 @@ const AuthenticatedApp = () => {
         <Route path="/admin/orders" element={<ProtectedRoute requireAdmin><AdminOrders /></ProtectedRoute>} />
         <Route path="/admin/tickets" element={<ProtectedRoute requireAdmin><AdminTickets /></ProtectedRoute>} />
         <Route path="/admin/settings" element={<ProtectedRoute requireAdmin><AdminNotificationSettings /></ProtectedRoute>} />
-        <Route path="/admin/stock-up" element={<ProtectedRoute requireAdmin><AdminStockUp /></ProtectedRoute>} />
+       
         <Route element={<Layout />}>
           <Route path="/" element={<Home />} />
           <Route path="/package/:id" element={<PackageDetail />} />
