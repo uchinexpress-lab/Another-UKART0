@@ -14,7 +14,7 @@ export default function Packages() {
   const [tab, setTab] = useState('essentials');
 
   const title = getField('title', 'Grocery Packages');
-  const subtitle = getField('subtitle', 'Curated bundles for every lifestyle');
+  const subtitle = getField('subtitle', 'Save more with our curated bundles');
 
   const loadPackages = async () => {
     try {
@@ -35,8 +35,8 @@ export default function Packages() {
 
   if (loading) {
     return (
-      <div className="flex justify-center p-8">
-        <div className="w-7 h-7 border-4 border-gray-200 border-t-[#2E7D32] rounded-full animate-spin" />
+      <div className="min-h-screen bg-[#F7F8FA] flex justify-center items-center p-8">
+        <div className="w-7 h-7 border-[3px] border-gray-200 border-t-[#1B7A43] rounded-full animate-spin" />
       </div>
     );
   }
@@ -46,35 +46,47 @@ export default function Packages() {
   const mealKits = sellable.filter((p) => p.group === 'meal_kits');
   const livestock = sellable.filter((p) => p.group === 'livestock');
 
+  const tabs = [
+    { id: 'essentials', label: 'Essentials' },
+    { id: 'meal_kits', label: 'Meal Kits' },
+    { id: 'livestock', label: 'Live Animals' }
+  ];
+
   return (
     <PullToRefresh onRefresh={loadPackages}>
-      <div className="uk-page">
-        <h1 className="text-lg font-bold text-foreground leading-tight mb-0.5">{title}</h1>
-        <p className="text-xs text-muted-foreground mb-3">{subtitle}</p>
-
-        <div className="flex gap-2 overflow-x-auto scrollbar-hide mb-3.5 -mx-1 px-1">
-          <button
-            onClick={() => setTab('essentials')}
-            className={`uk-chip ${tab === 'essentials' ? 'uk-chip-active' : ''}`}
-          >
-            Essentials
-          </button>
-          <button
-            onClick={() => setTab('meal_kits')}
-            className={`uk-chip ${tab === 'meal_kits' ? 'uk-chip-active' : ''}`}
-          >
-            Meal Kits
-          </button>
-          <button
-            onClick={() => setTab('livestock')}
-            className={`uk-chip ${tab === 'livestock' ? 'uk-chip-active' : ''}`}
-          >
-            Live Animals
-          </button>
+      <div className="min-h-screen bg-[#F7F8FA] px-4 pt-4 pb-24">
+        {/* Clean Header */}
+        <div className="mb-4">
+          <h1 className="text-xl font-extrabold text-gray-900 tracking-tight leading-tight">
+            {title}
+          </h1>
+          <p className="text-xs text-gray-500 mt-0.5">{subtitle}</p>
         </div>
 
+        {/* Borderless Pill Category Tabs */}
+        <div className="flex gap-2 overflow-x-auto scrollbar-hide mb-5">
+          {tabs.map((item) => {
+            const isActive = tab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setTab(item.id)}
+                className={`px-4 py-2 rounded-full text-xs font-semibold whitespace-nowrap transition-all active:scale-95 ${
+                  isActive
+                    ? 'bg-[#1B7A43] text-white shadow-[0_4px_12px_rgba(27,122,67,0.22)]'
+                    : 'bg-[#ECEFED] text-gray-600 hover:bg-gray-200/80'
+                }`}
+              >
+                {item.label}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Package Grids */}
         {tab === 'essentials' && (
-          <div className="grid grid-cols-2 gap-2.5">
+          <div className="grid grid-cols-2 gap-3.5">
             {essentials.map((pkg) => (
               <PackageCard key={pkg.id} pkg={pkg} className="w-full" />
             ))}
@@ -82,7 +94,7 @@ export default function Packages() {
         )}
 
         {tab === 'meal_kits' && (
-          <div className="grid grid-cols-2 gap-2.5">
+          <div className="grid grid-cols-2 gap-3.5">
             {mealKits.map((pkg) => (
               <MealKitCard key={pkg.id} pkg={pkg} />
             ))}
@@ -90,7 +102,7 @@ export default function Packages() {
         )}
 
         {tab === 'livestock' && (
-          <div className="grid grid-cols-2 gap-2.5">
+          <div className="grid grid-cols-2 gap-3.5">
             {livestock.map((pkg) => (
               <PackageCard key={pkg.id} pkg={pkg} className="w-full" />
             ))}
