@@ -21,7 +21,7 @@ export const STAFF_ROLES = {
   },
   operations: {
     label: 'Operations',
-    pages: ['dashboard', 'orders', 'unpaid-checkouts', 'riders', 'live-deliveries'],
+   pages: ['dashboard', 'orders', 'stock-up', 'unpaid-checkouts', 'riders', 'live-deliveries'],
     color: 'bg-blue-100 text-blue-700',
   },
   content_manager: {
@@ -31,7 +31,7 @@ export const STAFF_ROLES = {
   },
   finance: {
     label: 'Finance',
-    pages: ['dashboard', 'orders', 'unpaid-checkouts', 'reports', 'birthday-rewards'],
+    pages: ['dashboard', 'orders', 'stock-up', 'unpaid-checkouts', 'reports', 'birthday-rewards'],
     color: 'bg-purple-100 text-purple-700',
   },
   rider_manager: {
@@ -55,7 +55,7 @@ export const STAFF_ROLE_OPTIONS = [
 ];
 
 export const ALL_STAFF_PAGES = [
-  'dashboard', 'orders', 'unpaid-checkouts', 'tickets', 'riders', 'live-deliveries',
+  'dashboard', 'orders', 'stock-up', 'unpaid-checkouts', 'tickets', 'riders', 'live-deliveries',
   'products', 'categories', 'meal-kits', 'packages', 'banners', 'bulk-images', 'homepage',
   'customers', 'reports', 'notifications', 'birthday-rewards', 'settings', 'page-content',
 ];
