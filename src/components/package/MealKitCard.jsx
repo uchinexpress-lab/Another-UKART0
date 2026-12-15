@@ -1,7 +1,7 @@
 import React from 'react';
 import { motion } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
-import { Users, ShoppingBag, ArrowRight } from 'lucide-react';
+import { Users, ShoppingBag, ChevronRight } from 'lucide-react';
 import { Image } from '@/components/ui/image';
 
 const STOCK_CFG = {
@@ -34,10 +34,10 @@ export default function MealKitCard({ pkg, className }) {
       onClick={() => navigate(`/package/${pkg.id}`)}
       className={`${
         className || 'w-full'
-      } bg-white rounded-2xl overflow-hidden shadow-[0_4px_18px_rgba(15,61,36,0.05)] cursor-pointer flex flex-col transition-shadow hover:shadow-[0_6px_22px_rgba(15,61,36,0.08)]`}
+      } bg-white rounded-2xl overflow-hidden shadow-[0_3px_14px_rgba(15,61,36,0.05)] cursor-pointer flex flex-col`}
     >
-      {/* Top Crisp Image Container */}
-      <div className="relative h-28 bg-[#F4F7F5] overflow-hidden">
+      {/* Compact Top Image Container */}
+      <div className="relative h-22 bg-[#F4F7F5] overflow-hidden">
         {pkg.image ? (
           <Image
             src={pkg.image}
@@ -47,61 +47,52 @@ export default function MealKitCard({ pkg, className }) {
           />
         ) : (
           <div className="w-full h-full flex items-center justify-center bg-[#EBF6EF]">
-            <ShoppingBag className="w-7 h-7 text-[#1B7A43]/40" />
+            <ShoppingBag className="w-6 h-6 text-[#1B7A43]/40" />
           </div>
         )}
 
         {/* Top-left Category Pill */}
-        <span className="absolute top-2 left-2 bg-[#0F3D24]/85 backdrop-blur-md text-white text-[9px] font-semibold px-2 py-0.5 rounded-full">
+        <span className="absolute top-1.5 left-1.5 bg-[#0F3D24]/85 backdrop-blur-md text-white text-[8.5px] font-semibold px-1.5 py-0.5 rounded-full">
           Meal Kit
         </span>
 
         {/* Top-right Stock Status Pill */}
-        <span className="absolute top-2 right-2 flex items-center gap-1 bg-white/90 backdrop-blur-md px-2 py-0.5 rounded-full shadow-xs">
+        <span className="absolute top-1.5 right-1.5 flex items-center gap-1 bg-white/90 backdrop-blur-md px-1.5 py-0.5 rounded-full shadow-2xs">
           <span className={`w-1.5 h-1.5 rounded-full ${stock.dot}`} />
-          <span className={`text-[9px] font-bold ${stock.text}`}>
+          <span className={`text-[8.5px] font-bold ${stock.text}`}>
             {stock.label}
           </span>
         </span>
       </div>
 
-      {/* Compact Card Body */}
-      <div className="p-3">
-        <h3 className="font-bold text-gray-900 text-[13.5px] leading-snug line-clamp-1">
+      {/* Tight Card Body */}
+      <div className="p-2.5">
+        <h3 className="font-bold text-gray-900 text-[13px] leading-tight line-clamp-1">
           {pkg.name}
         </h3>
 
-        {/* Clean Serving Size Tag */}
-        <div className="mt-1 mb-2.5">
-          <span className="inline-flex items-center gap-1 bg-[#EBF6EF] text-[#1B7A43] text-[10px] font-semibold px-2 py-0.5 rounded-md">
-            <Users className="w-3 h-3 shrink-0" />
-            <span>{pkg.serves || 'Serves 4–6'}</span>
+        {/* Price & Servings on One Compact Row */}
+        <div className="flex items-center justify-between gap-1 mt-1 mb-2">
+          <span className="text-[13.5px] font-extrabold text-[#1B7A43] leading-none">
+            ₦{displayPrice.toLocaleString()}
+          </span>
+          <span className="inline-flex items-center gap-0.5 text-[10px] text-gray-500 font-medium">
+            <Users className="w-2.5 h-2.5 shrink-0 text-gray-400" />
+            <span className="truncate">{pkg.serves || '4–6 servings'}</span>
           </span>
         </div>
 
-        {/* Bottom Price & Circular Action Row */}
-        <div className="flex items-center justify-between gap-1">
-          <div>
-            <span className="text-[9.5px] text-gray-400 block leading-none mb-0.5">
-              Kit price
-            </span>
-            <span className="text-[14px] font-extrabold text-gray-900 leading-none block">
-              ₦{displayPrice.toLocaleString()}
-            </span>
-          </div>
-
-          <button
-            type="button"
-            aria-label={`View ${pkg.name}`}
-            onClick={(e) => {
-              e.stopPropagation();
-              navigate(`/package/${pkg.id}`);
-            }}
-            className="w-8 h-8 rounded-full bg-[#1B7A43] text-white flex items-center justify-center shrink-0 hover:bg-[#0F3D24] transition-colors active:scale-90 shadow-xs"
-          >
-            <ArrowRight className="w-3.5 h-3.5 stroke-[2.2]" />
-          </button>
-        </div>
+        {/* Compact View Kit Button */}
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            navigate(`/package/${pkg.id}`);
+          }}
+          className="w-full h-7 rounded-full bg-[#EBF6EF] hover:bg-[#1B7A43] text-[#1B7A43] hover:text-white text-[11px] font-bold flex items-center justify-center gap-0.5 transition-colors active:scale-95"
+        >
+          View Kit <ChevronRight className="w-3.5 h-3.5 stroke-[2.2]" />
+        </button>
       </div>
     </motion.div>
   );
