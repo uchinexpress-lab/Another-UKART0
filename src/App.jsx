@@ -66,6 +66,8 @@ const Orders = lazy(() => import('@/pages/Orders'));
 const Order = lazy(() => import('@/pages/Order'));
 const OrderDetail = lazy(() => import('@/pages/OrderDetail'));
 const PaymentMethods = lazy(() => import('@/pages/PaymentMethods'));
+const StockUpDashboard = lazy(() => import('@/pages/StockUpDashboard'));
+const StockUpNew = lazy(() => import('@/pages/StockUpNew'));
 const Notifications = lazy(() => import('@/pages/Notifications'));
 const HelpSupport = lazy(() => import('@/pages/HelpSupport'));
 const SupportTickets = lazy(() => import('@/pages/SupportTickets'));
@@ -144,6 +146,8 @@ const AuthenticatedApp = () => {
               completely separate from the customer routes below. */}
           <Route element={<Layout />}>
               <Route path="/" element={<Home />} />
+            <Route path="/stock-up" element={<StockUpDashboard />} />
+<Route path="/stock-up/new/:id" element={<StockUpNew />} />
               <Route path="/package/:id" element={<PackageDetail />} />
               <Route path="/packages" element={<Packages />} />
             <Route path="/stock-up" element={<StockUpDashboard />} />
