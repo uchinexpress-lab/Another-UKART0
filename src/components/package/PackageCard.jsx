@@ -22,7 +22,7 @@ export default function PackageCard({ pkg, className }) {
       whileTap={{ scale: 0.97 }}
       transition={{ type: 'spring', stiffness: 400, damping: 22 }}
       onClick={() => navigate(`/package/${pkg.id}`)}
-      className={`${widthClass} bg-white rounded-3xl overflow-hidden shadow-[0_6px_24px_rgba(15,61,36,0.05)] cursor-pointer flex flex-col justify-between transition-shadow hover:shadow-[0_8px_28px_rgba(15,61,36,0.08)]`}
+      className={`${widthClass} bg-white rounded-2xl overflow-hidden shadow-[0_4px_18px_rgba(15,61,36,0.05)] cursor-pointer flex flex-col transition-shadow hover:shadow-[0_6px_22px_rgba(15,61,36,0.08)]`}
     >
       {/* Top Image Container */}
       <div className="relative h-28 bg-[#F4F7F5] flex items-center justify-center overflow-hidden">
@@ -61,39 +61,37 @@ export default function PackageCard({ pkg, className }) {
         )}
       </div>
 
-      {/* Card Content */}
-      <div className="p-3.5 flex-1 flex flex-col justify-between">
-        <div>
-          <h3 className="font-bold text-gray-900 text-[14px] leading-snug line-clamp-1">
-            {pkg.name}
-          </h3>
+      {/* Compact Card Content */}
+      <div className="p-3">
+        <h3 className="font-bold text-gray-900 text-[13.5px] leading-snug line-clamp-1">
+          {pkg.name}
+        </h3>
 
-          {/* Single Clean Status Tag */}
-          <div className="mt-1.5 mb-3">
-            {isLivestock ? (
-              <span className="inline-block bg-amber-50 text-amber-800 text-[10px] font-medium px-2 py-0.5 rounded-md">
-                Delivery: ₦{Number(pkg.delivery_fee || 0).toLocaleString()}
-              </span>
-            ) : (
-              <span className="inline-block bg-[#EBF6EF] text-[#1B7A43] text-[10px] font-semibold px-2 py-0.5 rounded-md">
-                Pay Small-Small
-              </span>
-            )}
-          </div>
+        {/* Compact Status Tag */}
+        <div className="mt-1 mb-2.5">
+          {isLivestock ? (
+            <span className="inline-block bg-amber-50 text-amber-800 text-[10px] font-medium px-2 py-0.5 rounded-md">
+              Delivery: ₦{Number(pkg.delivery_fee || 0).toLocaleString()}
+            </span>
+          ) : (
+            <span className="inline-block bg-[#EBF6EF] text-[#1B7A43] text-[10px] font-semibold px-2 py-0.5 rounded-md">
+              Pay Small-Small
+            </span>
+          )}
         </div>
 
         {/* Bottom Price & Circular Action Row */}
-        <div className="flex items-end justify-between gap-1">
+        <div className="flex items-center justify-between gap-1">
           <div>
-            <span className="text-[10px] text-gray-400 block leading-none mb-1">
+            <span className="text-[9.5px] text-gray-400 block leading-none mb-0.5">
               {isLivestock ? 'Price' : 'Starting from'}
             </span>
-            <div className="flex flex-col">
-              <span className="text-[15px] font-extrabold text-gray-900 leading-none">
+            <div className="flex items-baseline gap-1.5">
+              <span className="text-[14px] font-extrabold text-gray-900 leading-none">
                 ₦{displayPrice.toLocaleString()}
               </span>
               {oldPrice > displayPrice && (
-                <span className="text-[10px] text-gray-400 line-through mt-0.5">
+                <span className="text-[10px] text-gray-400 line-through">
                   ₦{oldPrice.toLocaleString()}
                 </span>
               )}
@@ -109,7 +107,7 @@ export default function PackageCard({ pkg, className }) {
             }}
             className="w-8 h-8 rounded-full bg-[#1B7A43] text-white flex items-center justify-center shrink-0 hover:bg-[#0F3D24] transition-colors active:scale-90 shadow-xs"
           >
-            <ArrowRight className="w-4 h-4 stroke-[2.2]" />
+            <ArrowRight className="w-3.5 h-3.5 stroke-[2.2]" />
           </button>
         </div>
       </div>
