@@ -27,6 +27,7 @@ const StaffSettings = lazy(() => import('@/pages/staff/StaffSettings'));
 const StaffBirthdayRewards = lazy(() => import('@/pages/staff/StaffBirthdayRewards'));
 const StaffPageContent = lazy(() => import('@/pages/staff/StaffPageContent'));
 const AdminSettings = lazy(() => import('@/pages/AdminSettings'));
+const AdminStockUp = lazy(() => import('@/pages/AdminStockUp'));
 // Legacy admin pages — full management UIs rendered inside the StaffLayout
 const AdminProductEdit = lazy(() => import('@/pages/AdminProductEdit'));
 const AdminMealKitEdit = lazy(() => import('@/pages/AdminMealKitEdit'));
@@ -147,6 +148,7 @@ export default function StaffApp({ dashboardOnly = false }) {
         <Route element={<StaffLayout />}>
           <Route index element={<StaffDashboard />} />
           <Route path="orders" element={<StaffOrders />} />
+          <Route path="stock-up" element={<AdminStockUp />} />
           <Route path="unpaid-checkouts" element={<StaffUnpaidCheckouts />} />
           <Route path="tickets" element={<StaffTickets />} />
           <Route path="tickets/:id" element={<StaffTicketDetail />} />
