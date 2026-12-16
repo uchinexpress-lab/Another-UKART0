@@ -17,9 +17,9 @@ export default function ProductImageFrame({ product, onImageClick, children }) {
   );
 
   return (
-    <div
+       <div
       data-product-image-frame
-      className="relative w-full aspect-square shrink-0 grow-0 bg-[#F4F7F5] rounded-t-2xl"
+      className="relative w-full aspect-square shrink-0 grow-0 bg-white rounded-t-2xl"
     >
       <div className="w-full h-full p-2 flex items-center justify-center overflow-hidden rounded-t-2xl">
         {onImageClick ? (
