@@ -189,7 +189,7 @@ export default function Profile() {
       </motion.button>
 
       {/* Clean Rounded Wallet Card with Hide/Show Balance Toggle */}
-            <div className="rounded-2xl overflow-hidden bg-gradient-to-r from-[#1E7E34] to-[#289643] text-white p-4 shadow-[0_6px_20px_rgba(30,126,52,0.18)] space-y-3">
+                  <div className="rounded-2xl overflow-hidden bg-gradient-to-r from-[#1E7E34] to-[#289643] text-white p-4 shadow-[0_6px_20px_rgba(30,126,52,0.18)] space-y-3">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="w-8 h-8 rounded-full bg-white/15 flex items-center justify-center shrink-0">
