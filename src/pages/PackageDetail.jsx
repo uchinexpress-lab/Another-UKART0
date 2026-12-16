@@ -628,20 +628,17 @@ export default function PackageDetail() {
               </div>
             </div>
 
-            {/* Date & Phone */}
+                       {/* Date & Phone */}
             <div className="grid grid-cols-2 gap-2.5">
               <div>
                 <label className="text-[10px] font-bold uppercase tracking-wider text-gray-400 flex items-center gap-1 mb-1">
-                  <Calendar className="w-3 h-3 text-[#1B7A43]" /> Est. Delivery
+                  <Calendar className="w-3 h-3 text-[#1B7A43]" /> Scheduled Delivery
                 </label>
                 <input
                   type="date"
-                  min={addDaysISO(1)}
-                  max={addDaysISO(effectiveDays + 15)}
                   value={deliveryDate}
-                  onChange={(e) => setDeliveryDate(e.target.value)}
-                  className="w-full rounded-xl bg-[#F4F7F5] border-0 px-3 py-2.5 text-xs font-semibold text-gray-900 focus:ring-2 focus:ring-[#1B7A43]"
-                  required
+                  readOnly
+                  className="w-full rounded-xl bg-[#F4F7F5] border-0 px-3 py-2.5 text-xs font-semibold text-gray-700 cursor-not-allowed"
                 />
               </div>
               <div>
