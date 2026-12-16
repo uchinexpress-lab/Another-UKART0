@@ -41,40 +41,58 @@ export default function ReferEarn() {
   };
 
   return (
-    <div className="relative overflow-hidden rounded-2xl mb-6 p-4 text-white shadow-sm" style={{ background: "linear-gradient(135deg, #1B7F3A, #2E9E44)" }}>
-      <div className="absolute -right-6 -top-6 w-24 h-24 rounded-full bg-white/10" />
-      <div className="absolute -right-10 -bottom-8 w-20 h-20 rounded-full bg-white/10" />
-      <div className="relative">
-        <div className="flex items-center gap-2 mb-1">
-          <Gift className="w-5 h-5" />
-          <h2 className="font-bold text-base">Refer & Earn</h2>
+    <div className="bg-white rounded-3xl p-4 shadow-[0_4px_20px_rgba(15,61,36,0.03)]">
+      <div className="flex items-start gap-3">
+        <span className="w-10 h-10 rounded-full bg-[#EBF6EF] text-[#1B7A43] flex items-center justify-center shrink-0 mt-0.5">
+          <Gift className="w-5 h-5" strokeWidth={2} />
+        </span>
+        <div className="flex-1 min-w-0">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="font-extrabold text-[14px] text-gray-900 tracking-tight">
+              Refer &amp; Earn ₦1,000
+            </h2>
+            <span className="bg-[#EBF6EF] text-[#1B7A43] text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0">
+              Give ₦1k, Get ₦1k
+            </span>
+          </div>
+          <p className="text-xs text-gray-500 leading-relaxed mt-1">
+            Share your link with friends—when they place their first order, you both get{" "}
+            <strong className="text-gray-800">₦1,000 off</strong>.
+          </p>
         </div>
-        <p className="text-xs text-white/90 leading-relaxed mb-3">
-          Share your link with friends. When they place their first order, you{" "}
-          <span className="font-bold">both get ₦1,000 off</span> your next purchase.
-        </p>
-        <div className="flex items-center gap-2 bg-white/15 rounded-xl p-1.5 backdrop-blur-sm">
+      </div>
+
+      {/* Compact Link Input + Share Pill Row */}
+      <div className="flex items-center gap-2 mt-3.5">
+        <div className="flex-1 flex items-center gap-1.5 bg-[#F4F7F5] rounded-full pl-3.5 pr-1.5 h-10 min-w-0">
           <input
             readOnly
             value={link}
             placeholder="Generating your link…"
-            className="flex-1 bg-transparent text-xs text-white placeholder:text-white/70 outline-none truncate px-1"
+            className="flex-1 bg-transparent text-[11.5px] font-medium text-gray-600 placeholder:text-gray-400 outline-none truncate"
           />
           <button
+            type="button"
             onClick={copy}
             disabled={!link}
-            className="shrink-0 w-8 h-8 rounded-lg bg-white/20 flex items-center justify-center active:scale-90 transition-transform disabled:opacity-50"
+            className="shrink-0 w-7 h-7 rounded-full bg-white hover:bg-gray-100 text-gray-700 flex items-center justify-center shadow-2xs active:scale-90 transition-all disabled:opacity-50"
             aria-label="Copy link"
           >
-            {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
+            {copied ? (
+              <Check className="w-3.5 h-3.5 text-[#1B7A43]" />
+            ) : (
+              <Copy className="w-3.5 h-3.5" />
+            )}
           </button>
         </div>
+
         <button
+          type="button"
           onClick={share}
           disabled={!link}
-          className="w-full mt-2 bg-white text-[#2E7D32] text-sm font-bold h-10 rounded-xl flex items-center justify-center gap-1.5 active:scale-95 transition-transform disabled:opacity-60"
+          className="h-10 px-4 rounded-full bg-[#1B7A43] hover:bg-[#0F3D24] text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-[0_3px_10px_rgba(27,122,67,0.2)] active:scale-95 transition-all shrink-0 disabled:opacity-60"
         >
-          <Share2 className="w-4 h-4" /> Share Link
+          <Share2 className="w-3.5 h-3.5" /> Share
         </button>
       </div>
     </div>
