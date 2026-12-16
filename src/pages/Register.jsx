@@ -1,17 +1,9 @@
 import React, { useState, useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
   Mail,
-  Lock,
-  User,
-  Phone,
-  Gift,
-  Calendar,
   Loader2,
   ArrowRight,
   Eye,
@@ -136,27 +128,23 @@ export default function Register() {
       setLoading(false);
     }
   };
-
   const handleVerifyOtp = async (e) => {
     e.preventDefault();
     setError("");
     const code = otpCode.trim();
     if (!/^\d{6,8}$/.test(code)) {
-  setError("Enter the verification code sent to your email.");
-  return;
-}
+      setError("Enter the verification code sent to your email.");
+      return;
+    }
     setLoading(true);
     try {
       const verified = await base44.auth.verifyOtp({ email: email.trim(), otpCode: code });
       if (!verified?.user) throw new Error("We couldn't verify that code. Please try again.");
-
-      // Complete the profile only after Supabase has verified the email.
       await base44.auth.updateMe({
         full_name: fullName,
         phone,
         date_of_birth: dateOfBirth || undefined,
       });
-
       if (dateOfBirth) {
         try {
           const me = await base44.auth.me();
@@ -181,7 +169,6 @@ export default function Register() {
           console.warn("Birthday profile setup skipped:", dobError?.message || dobError);
         }
       }
-
       try {
         const ref = localStorage.getItem("ukart_ref");
         if (ref) {
@@ -191,7 +178,6 @@ export default function Register() {
       } catch (refError) {
         console.warn("Referral recording skipped:", refError?.message || refError);
       }
-
       localStorage.removeItem("ukart_guest");
       window.location.href = returnTo;
     } catch (err) {
@@ -213,7 +199,10 @@ export default function Register() {
       await base44.auth.resendOtp(email.trim());
       setOtpExpiresAt(Date.now() + 5 * 60 * 1000);
       setOtpSecondsLeft(300);
-      toast({ title: "New code sent", description: "Check your email for a fresh verification code code. It expires in 5 minutes." });
+      toast({
+        title: "New code sent",
+        description: "Check your email for a fresh verification code. It expires in 5 minutes.",
+      });
     } catch (err) {
       setError(err.message || "We couldn't resend the code. Please try again shortly.");
     } finally {
@@ -226,7 +215,10 @@ export default function Register() {
     try {
       base44.auth.loginWithProvider("google", returnTo);
     } catch (err) {
-      setError(err?.message || "Google sign-in could not start. Please try again or use email signup.");
+      setError(
+        err?.message ||
+          "Google sign-in could not start. Please try again or use email signup."
+      );
     }
   };
 
@@ -257,245 +249,256 @@ export default function Register() {
   return (
     <AuthShell
       showBack
-      title="Create your Ukart account"
-      subtitle="Let's get you shopping."
+      title={otpStep ? "Verify your email" : "Create account"}
+      subtitle={
+        otpStep
+          ? `Enter the 8-digit code sent to ${email}`
+          : "Let's get you shopping in minutes."
+      }
     >
       {error && (
-        <div className="mb-4 p-3 rounded-xl bg-destructive/10 text-destructive text-sm">
+        <div className="mb-5 p-3 rounded-2xl bg-red-50 text-red-600 text-xs font-medium text-center">
           {error}
         </div>
       )}
 
       {otpStep ? (
         <form onSubmit={handleVerifyOtp} className="space-y-4">
-          <div className="text-center space-y-2 mb-5">
-            <Mail className="w-9 h-9 text-primary mx-auto" />
-            <h2 className="text-xl font-semibold">Verify your email</h2>
-            <p className="text-sm text-muted-foreground">
-              We sent a eight-digit code to <strong>{email}</strong>. Enter it below to activate your Ukart account.
-            </p>
+          <div className="text-center space-y-1.5 mb-2">
+            <div className="w-11 h-11 rounded-full bg-[#EBF6EF] text-[#1B7A43] flex items-center justify-center mx-auto">
+              <Mail className="w-5 h-5" />
+            </div>
             {otpExpired ? (
-              <p className="text-sm text-destructive font-medium">
-                Your code has expired. Tap "Resend code" to get a new one.
+              <p className="text-xs text-red-600 font-semibold">
+                Your code has expired. Tap &quot;Resend code&quot; below.
               </p>
             ) : (
-              <p className="text-xs text-muted-foreground">
-                Code expires in <span className="font-semibold text-foreground">{otpTimeLabel}</span>
+              <p className="text-xs text-gray-500">
+                Code expires in{" "}
+                <span className="font-bold text-gray-900">{otpTimeLabel}</span>
               </p>
             )}
           </div>
-          <div>
-            <Label className="mb-1.5 block">Verification code</Label>
-<Input
-  inputMode="numeric"
-  autoComplete="one-time-code"
-  maxLength={8}
-  placeholder="00000000"
-  value={otpCode}
-  onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, "").slice(0, 8))}
-  className="h-14 rounded-xl text-center text-2xl tracking-[0.3em] font-semibold"
-  required
-/>
-          </div>
-          <Button type="submit" className="w-full h-12 rounded-xl font-semibold" disabled={loading || otpCode.length < 6 || otpExpired}>
-            {loading ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> Verifying...</> : "Verify email and continue"}
-          </Button>
-          <Button type="button" variant="outline" className="w-full h-11 rounded-xl" onClick={handleResendOtp} disabled={resending || loading}>
-            {resending ? "Sending..." : otpExpired ? "Resend code" : "Resend code"}
-          </Button>
-          <button type="button" className="w-full text-sm text-muted-foreground hover:text-primary" onClick={() => { setOtpStep(false); setOtpCode(""); setError(""); }}>
+
+          <input
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            maxLength={8}
+            placeholder="00000000"
+            value={otpCode}
+            onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, "").slice(0, 8))}
+            className="w-full h-14 bg-transparent border-0 border-b-2 border-gray-200 focus:border-[#1B7A43] focus:outline-none text-center text-2xl tracking-[0.3em] font-extrabold text-gray-900 transition-colors"
+            required
+          />
+
+          <button
+            type="submit"
+            disabled={loading || otpCode.length < 6 || otpExpired}
+            className="w-full h-12 rounded-full bg-[#1B7A43] hover:bg-[#0F3D24] disabled:opacity-50 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-[0_6px_20px_rgba(27,122,67,0.24)] active:scale-[0.98] transition-all mt-2"
+          >
+            {loading ? (
+              <>
+                <Loader2 className="w-4 h-4 animate-spin" /> Verifying...
+              </>
+            ) : (
+              "Verify email & continue"
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={handleResendOtp}
+            disabled={resending || loading}
+            className="w-full h-11 rounded-full bg-[#F4F7F5] hover:bg-gray-200/70 text-gray-800 text-xs font-bold transition-all"
+          >
+            {resending ? "Sending..." : "Resend code"}
+          </button>
+
+          <button
+            type="button"
+            className="w-full text-xs font-semibold text-gray-400 hover:text-[#1B7A43] pt-1"
+            onClick={() => {
+              setOtpStep(false);
+              setOtpCode("");
+              setError("");
+            }}
+          >
             Back to registration
           </button>
         </form>
-      ) : <>
-      <Button
-        variant="outline"
-        className="w-full h-12 text-sm font-medium rounded-xl mb-4"
-        onClick={handleGoogle}
-      >
-        <GoogleIcon className="w-5 h-5 mr-2" />
-        Continue with Google
-      </Button>
-
-      <div className="relative mb-4">
-        <div className="absolute inset-0 flex items-center">
-          <div className="w-full border-t border-border" />
-        </div>
-        <div className="relative flex justify-center text-xs">
-          <span className="bg-background px-3 text-muted-foreground uppercase tracking-wide">
-            or
-          </span>
-        </div>
-      </div>
-
-      <form onSubmit={handleSubmit} className="space-y-4">
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <Label className="mb-1.5 block">First Name</Label>
-            <div className="relative">
-              <User className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-              <Input
-                placeholder="Adaeze"
+      ) : (
+        <>
+          {/* Minimalist Bottom-Underline Form */}
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div className="grid grid-cols-2 gap-4">
+              <input
+                placeholder="First name"
                 value={firstName}
                 onChange={(e) => setFirstName(e.target.value)}
-                className="pl-9 h-12 rounded-xl"
+                className="w-full h-11 bg-transparent border-0 border-b border-gray-200 focus:border-[#1B7A43] focus:outline-none text-sm text-gray-900 placeholder:text-gray-400 transition-colors"
+                required
+              />
+              <input
+                placeholder="Last name"
+                value={lastName}
+                onChange={(e) => setLastName(e.target.value)}
+                className="w-full h-11 bg-transparent border-0 border-b border-gray-200 focus:border-[#1B7A43] focus:outline-none text-sm text-gray-900 placeholder:text-gray-400 transition-colors"
                 required
               />
             </div>
-          </div>
-          <div>
-            <Label className="mb-1.5 block">Last Name</Label>
-            <Input
-              placeholder="Okafor"
-              value={lastName}
-              onChange={(e) => setLastName(e.target.value)}
-              className="h-12 rounded-xl"
-              required
-            />
-          </div>
-        </div>
-        <div>
-          <Label className="mb-1.5 block">Email Address</Label>
-          <div className="relative">
-            <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-            <Input
+
+            <input
               type="email"
-              placeholder="you@example.com"
+              placeholder="Email address"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="pl-10 h-12 rounded-xl"
+              className="w-full h-11 bg-transparent border-0 border-b border-gray-200 focus:border-[#1B7A43] focus:outline-none text-sm text-gray-900 placeholder:text-gray-400 transition-colors"
               required
             />
-          </div>
-        </div>
-        <div>
-          <Label className="mb-1.5 block">Phone Number</Label>
-          <div className="relative">
-            <Phone className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-            <Input
+
+            <input
               type="tel"
-              placeholder="e.g. 0803 123 4567"
+              placeholder="Phone number (e.g. 0803 123 4567)"
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
-              className="pl-10 h-12 rounded-xl"
+              className="w-full h-11 bg-transparent border-0 border-b border-gray-200 focus:border-[#1B7A43] focus:outline-none text-sm text-gray-900 placeholder:text-gray-400 transition-colors"
             />
-          </div>
-        </div>
-        <div>
-          <Label className="mb-1.5 block">Date of Birth</Label>
-          <div className="relative">
-            <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-            <Input
-              type="date"
-              value={dateOfBirth}
-              onChange={(e) => setDateOfBirth(e.target.value)}
-              className="pl-10 h-12 rounded-xl"
-              max={todayStr}
-            />
-          </div>
-          <p className="text-[11px] text-muted-foreground mt-1">
-            Used to celebrate your birthday with a special Ukart reward. 🎁
-          </p>
-        </div>
-        <div>
-          <Label className="mb-1.5 block">Password</Label>
-          <div className="relative">
-            <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-            <Input
-              type={showPwd ? "text" : "password"}
-              placeholder="••••••••"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="pl-10 pr-10 h-12 rounded-xl"
-              required
-            />
-            <button
-              type="button"
-              onClick={() => setShowPwd((v) => !v)}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground"
-              aria-label="Toggle password"
-            >
-              {showPwd ? (
-                <EyeOff className="w-4 h-4" />
-              ) : (
-                <Eye className="w-4 h-4" />
-              )}
-            </button>
-          </div>
-        </div>
-        <div>
-          <Label className="mb-1.5 block">Confirm Password</Label>
-          <div className="relative">
-            <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-            <Input
+
+            <div>
+              <div className="flex items-center justify-between border-b border-gray-200 focus-within:border-[#1B7A43] transition-colors h-11">
+                <span className="text-xs text-gray-400 shrink-0">
+                  Date of birth
+                </span>
+                <input
+                  type="date"
+                  value={dateOfBirth}
+                  onChange={(e) => setDateOfBirth(e.target.value)}
+                  max={todayStr}
+                  className="bg-transparent border-0 focus:outline-none text-xs font-medium text-gray-700 text-right"
+                />
+              </div>
+              <p className="text-[10.5px] text-gray-400 mt-1">
+                Used to celebrate your birthday with a special Ukart reward.
+              </p>
+            </div>
+
+            <div className="relative">
+              <input
+                type={showPwd ? "text" : "password"}
+                placeholder="Password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className="w-full h-11 pr-9 bg-transparent border-0 border-b border-gray-200 focus:border-[#1B7A43] focus:outline-none text-sm text-gray-900 placeholder:text-gray-400 transition-colors"
+                required
+              />
+              <button
+                type="button"
+                onClick={() => setShowPwd((v) => !v)}
+                className="absolute right-1 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 p-1"
+                aria-label="Toggle password"
+              >
+                {showPwd ? (
+                  <EyeOff className="w-4 h-4" />
+                ) : (
+                  <Eye className="w-4 h-4" />
+                )}
+              </button>
+            </div>
+
+            <input
               type="password"
-              placeholder="••••••••"
+              placeholder="Confirm password"
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
-              className="pl-10 h-12 rounded-xl"
+              className="w-full h-11 bg-transparent border-0 border-b border-gray-200 focus:border-[#1B7A43] focus:outline-none text-sm text-gray-900 placeholder:text-gray-400 transition-colors"
               required
             />
-          </div>
-        </div>
-        <div>
-          <Label className="mb-1.5 block">Referral Code (optional)</Label>
-          <div className="relative">
-            <Gift className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-            <Input
-              placeholder="Enter code if you have one"
+
+            <input
+              placeholder="Referral code (optional)"
               value={referralCode}
               onChange={(e) => setReferralCode(e.target.value)}
-              className="pl-10 h-12 rounded-xl"
+              className="w-full h-11 bg-transparent border-0 border-b border-gray-200 focus:border-[#1B7A43] focus:outline-none text-sm text-gray-900 placeholder:text-gray-400 transition-colors"
             />
-          </div>
-        </div>
-        <div className="flex items-start gap-2 pt-1">
-          <Checkbox
-            id="terms"
-            checked={agree}
-            onCheckedChange={setAgree}
-            className="mt-0.5 data-[state=checked]:bg-primary data-[state=checked]:border-primary"
-          />
-          <Label
-            htmlFor="terms"
-            className="text-xs text-muted-foreground leading-relaxed"
-          >
-            I agree to the{" "}
-            <span className="text-primary font-medium">
-              Terms & Conditions
-            </span>{" "}
-            and{" "}
-            <span className="text-primary font-medium">Privacy Policy</span>.
-          </Label>
-        </div>
-        <Button
-          type="submit"
-          className="w-full h-12 font-semibold rounded-xl text-base"
-          disabled={loading}
-        >
-          {loading ? (
-            <>
-              <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-              Creating account...
-            </>
-          ) : (
-            <>
-              Create Account <ArrowRight className="w-4 h-4 ml-1.5" />
-            </>
-          )}
-        </Button>
-      </form>
 
-      <p className="text-center text-sm text-muted-foreground mt-6">
-        Already have an account?{" "}
-        <Link
-          to={`/login?returnTo=${encodeURIComponent(returnTo)}`}
-          className="text-primary font-semibold hover:underline"
-        >
-          Log in
-        </Link>
-      </p>
-      </>}
+            <div className="flex items-start gap-2.5 pt-2">
+              <Checkbox
+                id="terms"
+                checked={agree}
+                onCheckedChange={setAgree}
+                className="mt-0.5 data-[state=checked]:bg-[#1B7A43] data-[state=checked]:border-[#1B7A43]"
+              />
+              <label
+                htmlFor="terms"
+                className="text-xs text-gray-500 leading-relaxed cursor-pointer"
+              >
+                I agree to the{" "}
+                <Link
+                  to="/terms"
+                  className="text-[#1B7A43] font-semibold hover:underline"
+                >
+                  Terms &amp; Conditions
+                </Link>{" "}
+                and{" "}
+                <Link
+                  to="/privacy"
+                  className="text-[#1B7A43] font-semibold hover:underline"
+                >
+                  Privacy Policy
+                </Link>
+                .
+              </label>
+            </div>
+
+            <button
+              type="submit"
+              disabled={loading}
+              className="w-full h-12 rounded-full bg-[#1B7A43] hover:bg-[#0F3D24] text-white font-bold text-sm flex items-center justify-center gap-2 shadow-[0_6px_20px_rgba(27,122,67,0.24)] active:scale-[0.98] transition-all mt-2"
+            >
+              {loading ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  Creating account...
+                </>
+              ) : (
+                <>
+                  Create Account <ArrowRight className="w-4 h-4 stroke-[2.2]" />
+                </>
+              )}
+            </button>
+          </form>
+
+          {/* Subtle Divider */}
+          <div className="relative my-5">
+            <div className="absolute inset-0 flex items-center">
+              <div className="w-full border-t border-gray-100" />
+            </div>
+            <div className="relative flex justify-center text-[11px]">
+              <span className="bg-white px-3 text-gray-400 font-medium">or</span>
+            </div>
+          </div>
+
+          {/* Google Pill Button */}
+          <button
+            type="button"
+            onClick={handleGoogle}
+            className="w-full h-11 rounded-full bg-[#F4F7F5] hover:bg-gray-200/70 text-gray-800 text-xs font-bold flex items-center justify-center gap-2 active:scale-[0.98] transition-all"
+          >
+            <GoogleIcon className="w-4 h-4" />
+            Continue with Google
+          </button>
+
+          <p className="text-center text-xs text-gray-500 mt-6">
+            Already have an account?{" "}
+            <Link
+              to={`/login?returnTo=${encodeURIComponent(returnTo)}`}
+              className="text-[#1B7A43] font-bold hover:underline"
+            >
+              Log in
+            </Link>
+          </p>
+        </>
+      )}
     </AuthShell>
   );
 }
