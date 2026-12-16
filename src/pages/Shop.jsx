@@ -44,8 +44,6 @@ export default function Shop() {
         const primaryDbCat = matchedCats[0];
         setResolvedCategory({
           name: broad?.name || primaryDbCat?.name || slug,
-          icon: broad?.icon || primaryDbCat?.icon || '🛒',
-          example: broad?.example || primaryDbCat?.subtitle || '',
         });
 
         const ids = new Set(matchedCats.map((c) => c.id));
@@ -70,27 +68,30 @@ export default function Shop() {
 
   if (loading) {
     return (
-      <div className="flex justify-center p-8">
-        <div className="w-8 h-8 border-4 border-gray-200 border-t-[#2E7D32] rounded-full animate-spin" />
+      <div className="min-h-screen bg-[#F7F8FA] flex justify-center items-center p-8">
+        <div className="w-7 h-7 border-[3px] border-gray-200 border-t-[#1E7E34] rounded-full animate-spin" />
       </div>
     );
   }
 
   if (!resolvedCategory) {
-    return <div className="p-8 text-center text-muted-foreground">Category not found</div>;
+    return (
+      <div className="min-h-screen bg-[#F7F8FA] p-8 text-center text-xs text-gray-500">
+        Category not found
+      </div>
+    );
   }
 
   return (
-    <div className="uk-page">
-      <h1 className="uk-title mb-1">
-        {resolvedCategory.icon} {resolvedCategory.name}
+    <div className="min-h-screen bg-[#F7F8FA] px-4 pt-3.5 pb-20 max-w-md mx-auto">
+      <h1 className="text-base font-extrabold text-gray-900 tracking-tight mb-3">
+        {resolvedCategory.name}
       </h1>
-      <p className="uk-sub mb-4">
-        {resolvedCategory.example ? `${resolvedCategory.example} · ` : ''}
-        {products.length} products
-      </p>
+
       {products.length === 0 ? (
-        <p className="text-muted-foreground text-center py-12">No products in this category yet</p>
+        <div className="bg-white rounded-2xl p-8 text-center text-xs text-gray-400 shadow-[0_3px_14px_rgba(15,61,36,0.03)]">
+          No products in this category yet
+        </div>
       ) : (
         <div className="grid grid-cols-3 gap-2">
           {products.map((p) => (
