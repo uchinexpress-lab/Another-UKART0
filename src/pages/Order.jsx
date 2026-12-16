@@ -16,7 +16,6 @@ import {
 import { Image } from '@/components/ui/image';
 
 const ACTIVE = ['new', 'processing', 'ready', 'on_the_way'];
-
 const TABS = [
   { key: 'cart', label: 'Cart' },
   { key: 'ongoing', label: 'Ongoing' },
@@ -39,18 +38,18 @@ function formatDate(d) {
 function StatusBadge({ status }) {
   if (status === 'delivered')
     return (
-      <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-secondary text-[#2E7D32] flex items-center gap-1">
+      <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-[#EBF6EF] text-[#1E7E34] flex items-center gap-1">
         <CheckCircle2 className="w-3 h-3" /> Completed
       </span>
     );
   if (status === 'cancelled')
     return (
-      <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-red-50 text-red-600 flex items-center gap-1">
+      <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-red-50 text-red-600 flex items-center gap-1">
         <XCircle className="w-3 h-3" /> Cancelled
       </span>
     );
   return (
-    <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-[#FFF3E0] text-[#E65100] flex items-center gap-1">
+    <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-800 flex items-center gap-1">
       <Clock className="w-3 h-3" /> In Progress
     </span>
   );
@@ -79,47 +78,49 @@ export default function Order() {
 
   const ongoing = orders.filter((o) => ACTIVE.includes(o.status));
   const completed = orders.filter((o) => !ACTIVE.includes(o.status));
-  const deliveryFee = total > 0 ? (total > 30000 ? 0 : 1500) : 0;
   const grandTotal = total;
-
   const renderOrderList = (list, emptyLabel) => {
     if (loading)
       return (
-        <div className="flex justify-center py-16">
-          <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
+        <div className="flex justify-center py-14">
+          <Loader2 className="w-6 h-6 animate-spin text-[#1E7E34]" />
         </div>
       );
     if (list.length === 0)
       return (
-        <div className="text-center py-16">
-          <ShoppingBag className="w-12 h-12 text-muted-foreground/40 mx-auto mb-3" />
-          <p className="uk-sub">{emptyLabel}</p>
+        <div className="bg-white rounded-2xl p-8 text-center shadow-[0_3px_14px_rgba(15,61,36,0.03)]">
+          <ShoppingBag className="w-10 h-10 text-gray-300 mx-auto mb-2.5" />
+          <p className="text-xs font-medium text-gray-500">{emptyLabel}</p>
           <Link
             to="/"
-            className="inline-block mt-4 bg-[#2E7D32] text-white text-sm font-bold px-5 py-2.5 rounded-xl"
+            className="inline-block mt-4 bg-[#1E7E34] hover:bg-[#176429] text-white text-xs font-bold px-5 py-2.5 rounded-full active:scale-95 transition-all"
           >
             Start Shopping
           </Link>
         </div>
       );
     return (
-      <div className="space-y-3">
+      <div className="space-y-2.5">
         {list.map((o) => (
           <Link
             key={o.id}
             to={`/orders/${o.id}`}
-            className="block uk-card p-3.5 active:scale-[0.99] transition-transform"
+            className="block bg-white rounded-2xl p-3.5 shadow-[0_3px_14px_rgba(15,61,36,0.03)] active:scale-[0.99] transition-transform"
           >
-            <div className="flex items-center justify-between gap-2 mb-1.5">
-              <span className="text-[13px] font-bold text-foreground">{o.order_number}</span>
+            <div className="flex items-center justify-between gap-2 mb-1">
+              <span className="text-[13px] font-bold text-gray-900">
+                {o.order_number}
+              </span>
               <StatusBadge status={o.status} />
             </div>
-            <p className="uk-meta mb-2">{formatDate(o.created_date)}</p>
-            <div className="flex items-center justify-between pt-2 border-t border-border">
-              <span className="uk-meta">
-                {(o.items?.length || 0)} item{(o.items?.length || 0) > 1 ? 's' : ''}
+            <p className="text-[11px] text-gray-400 mb-2">
+              {formatDate(o.created_date)}
+            </p>
+            <div className="flex items-center justify-between pt-2 border-t border-gray-100">
+              <span className="text-[11px] text-gray-500 font-medium">
+                {o.items?.length || 0} item{(o.items?.length || 0) > 1 ? 's' : ''}
               </span>
-              <span className="flex items-center gap-1 font-bold text-[#2E7D32] text-[13px]">
+              <span className="flex items-center gap-0.5 font-extrabold text-[#1E7E34] text-[13px]">
                 ₦{(o.total || 0).toLocaleString()}
                 <ChevronRight className="w-4 h-4" />
               </span>
@@ -131,70 +132,102 @@ export default function Order() {
   };
 
   return (
-    <div className="uk-page pb-40">
-      <h1 className="uk-title mb-3">Orders</h1>
-
-      <div className="flex gap-2 overflow-x-auto scrollbar-hide mb-4 -mx-1 px-1">
-        {TABS.map((t) => (
-          <button
-            key={t.key}
-            onClick={() => setTab(t.key)}
-            className={`uk-chip ${tab === t.key ? 'uk-chip-active' : ''}`}
-          >
-            {t.label}
-          </button>
-        ))}
+    <div className="min-h-screen bg-[#F7F8FA] px-4 pt-3.5 pb-40 max-w-md mx-auto">
+      {/* Borderless Pill Category Tabs */}
+      <div className="flex gap-2 overflow-x-auto scrollbar-hide mb-4">
+        {TABS.map((t) => {
+          const isActive = tab === t.key;
+          return (
+            <button
+              key={t.key}
+              type="button"
+              onClick={() => setTab(t.key)}
+              className={`px-4 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition-all active:scale-95 ${
+                isActive
+                  ? 'bg-[#1E7E34] text-white shadow-[0_3px_10px_rgba(30,126,52,0.22)]'
+                  : 'bg-[#ECEFED] text-gray-600 hover:bg-gray-200/80'
+              }`}
+            >
+              {t.label}
+              {t.key === 'cart' && itemCount > 0 ? ` (${itemCount})` : ''}
+            </button>
+          );
+        })}
       </div>
 
+      {/* Compact Cart Items List */}
       {tab === 'cart' &&
         (items.length === 0 ? (
-          <div className="text-center py-16">
-            <ShoppingBag className="w-12 h-12 text-muted-foreground/40 mx-auto mb-3" />
-            <p className="uk-sub">Your cart is empty.</p>
+          <div className="bg-white rounded-2xl p-8 text-center shadow-[0_3px_14px_rgba(15,61,36,0.03)]">
+            <ShoppingBag className="w-10 h-10 text-gray-300 mx-auto mb-2.5" />
+            <p className="text-xs font-medium text-gray-500">Your cart is empty.</p>
             <Link
               to="/"
-              className="inline-block mt-4 bg-[#2E7D32] text-white text-sm font-bold px-5 py-2.5 rounded-xl"
+              className="inline-block mt-4 bg-[#1E7E34] hover:bg-[#176429] text-white text-xs font-bold px-5 py-2.5 rounded-full active:scale-95 transition-all"
             >
               Add Items
             </Link>
           </div>
         ) : (
-          <div className="space-y-2.5">
+          <div className="space-y-2">
             {items.map((i) => (
-              <div key={i.id} className="uk-card p-3 flex items-start gap-3">
-                <div className="w-14 h-14 rounded-xl overflow-hidden bg-muted shrink-0">
-                  <Image src={i.image} alt={i.name} className="w-14 h-14" fittingType="fill" />
+              <div
+                key={i.id}
+                className="bg-white rounded-2xl p-2.5 shadow-[0_3px_14px_rgba(15,61,36,0.03)] flex items-center gap-3"
+              >
+                {/* Compact Product Thumbnail */}
+                <div className="w-14 h-14 rounded-xl overflow-hidden bg-[#F4F7F5] shrink-0">
+                  <Image
+                    src={i.image}
+                    alt={i.name}
+                    className="w-14 h-14 object-contain"
+                    fittingType="contain"
+                  />
                 </div>
+
+                {/* Title, Unit & Price */}
                 <div className="flex-1 min-w-0">
-                  <p className="text-[13px] font-semibold text-foreground line-clamp-1">{i.name}</p>
-                  <p className="text-[11px] text-muted-foreground">{i.unit || '1 pack'}</p>
-                  <p className="text-[13px] font-bold text-foreground mt-0.5">
+                  <p className="text-[12.5px] font-bold text-gray-900 leading-tight line-clamp-1">
+                    {i.name}
+                  </p>
+                  <p className="text-[10.5px] text-gray-400 mt-0.5 truncate">
+                    {i.unit || '1 pack'}
+                  </p>
+                  <p className="text-[13px] font-extrabold text-[#1E7E34] mt-1 leading-none">
                     ₦{(i.price * i.quantity).toLocaleString()}
                   </p>
-                  <div className="flex items-center justify-between mt-2">
-                    <div className="flex items-center border border-border rounded-lg overflow-hidden">
-                      <button
-                        onClick={() => updateQuantity(i.id, i.quantity - 1)}
-                        aria-label="Decrease quantity"
-                        className="w-9 h-8 flex items-center justify-center active:bg-muted"
-                      >
-                        <Minus className="w-3.5 h-3.5" />
-                      </button>
-                      <span className="w-8 text-center text-[13px] font-bold">{i.quantity}</span>
-                      <button
-                        onClick={() => updateQuantity(i.id, i.quantity + 1)}
-                        aria-label="Increase quantity"
-                        className="w-9 h-8 flex items-center justify-center text-white bg-[#2E7D32] active:opacity-80"
-                      >
-                        <Plus className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
+                </div>
+
+                {/* Right-Aligned Remove & Pill Stepper */}
+                <div className="flex flex-col items-end justify-between gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => removeItem(i.id)}
+                    aria-label="Remove item"
+                    className="p-1 text-gray-300 hover:text-red-500 transition-colors"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+
+                  <div className="flex items-center bg-[#F4F7F5] rounded-full p-0.5">
                     <button
-                      onClick={() => removeItem(i.id)}
-                      aria-label="Remove item"
-                      className="w-10 h-8 rounded-lg bg-muted flex items-center justify-center active:scale-95 transition-transform"
+                      type="button"
+                      onClick={() => updateQuantity(i.id, i.quantity - 1)}
+                      aria-label="Decrease quantity"
+                      className="w-6 h-6 rounded-full flex items-center justify-center text-gray-700 hover:bg-white transition-colors"
                     >
-                      <Trash2 className="w-4 h-4 text-muted-foreground" />
+                      <Minus className="w-3 h-3" />
+                    </button>
+                    <span className="w-6 text-center text-[11.5px] font-extrabold text-gray-900">
+                      {i.quantity}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => updateQuantity(i.id, i.quantity + 1)}
+                      aria-label="Increase quantity"
+                      className="w-6 h-6 rounded-full bg-[#1E7E34] text-white flex items-center justify-center active:scale-90 transition-transform"
+                    >
+                      <Plus className="w-3 h-3 stroke-[2.5]" />
                     </button>
                   </div>
                 </div>
@@ -206,16 +239,28 @@ export default function Order() {
       {tab === 'ongoing' && renderOrderList(ongoing, 'No ongoing orders.')}
       {tab === 'completed' && renderOrderList(completed, 'No completed orders yet.')}
 
+      {/* Sleek Sticky Checkout Dock */}
       {tab === 'cart' && items.length > 0 && (
         <div
-          className="fixed left-0 right-0 max-w-md mx-auto px-4 pt-3 bg-card border-t border-border"
-          style={{ bottom: 0, paddingBottom: 'calc(env(safe-area-inset-bottom) + 72px)' }}
+          className="fixed left-0 right-0 max-w-md mx-auto px-4 pt-2.5 bg-white/95 backdrop-blur-md border-t border-gray-100 z-20"
+          style={{
+            bottom: 0,
+            paddingBottom: 'calc(env(safe-area-inset-bottom) + 72px)',
+          }}
         >
-          <div className="flex items-center justify-between text-[11px] mb-2">
-            <span className="text-muted-foreground">{itemCount} items</span>
-            <span className="font-bold text-foreground">Total ₦{grandTotal.toLocaleString()}</span>
+          <div className="flex items-center justify-between text-[11px] mb-2 px-1">
+            <span className="text-gray-500 font-medium">
+              {itemCount} {itemCount === 1 ? 'item' : 'items'} in cart
+            </span>
+            <span className="font-extrabold text-gray-900 text-xs">
+              Total ₦{grandTotal.toLocaleString()}
+            </span>
           </div>
-          <button onClick={() => navigate('/checkout')} className="uk-btn">
+          <button
+            type="button"
+            onClick={() => navigate('/checkout')}
+            className="w-full h-11 rounded-full bg-[#1E7E34] hover:bg-[#176429] text-white text-xs font-bold flex items-center justify-center shadow-[0_4px_14px_rgba(30,126,52,0.24)] active:scale-98 transition-all"
+          >
             Checkout — ₦{grandTotal.toLocaleString()}
           </button>
         </div>
