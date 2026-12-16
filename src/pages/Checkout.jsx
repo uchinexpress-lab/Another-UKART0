@@ -689,3 +689,103 @@ export default function Checkout() {
         </div>
       </div>
 
+      {/* 2. Payment */}
+      <div className="space-y-2.5">
+        <p className="text-[10px] font-bold uppercase tracking-wider text-gray-400 px-1">
+          2. Payment
+        </p>
+
+        <div className="bg-white rounded-2xl p-3.5 shadow-[0_3px_14px_rgba(15,61,36,0.03)] space-y-2.5">
+          {walletBalance > 0 && (
+            <label className="flex items-center justify-between p-2.5 rounded-xl bg-[#EBF6EF] cursor-pointer">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-full bg-white text-[#1E7E34] flex items-center justify-center shrink-0">
+                  <Wallet className="w-4 h-4" />
+                </div>
+                <div>
+                  <p className="text-xs font-bold text-gray-900">
+                    Use Ukart Grocery Wallet
+                  </p>
+                  <p className="text-[10.5px] text-[#1E7E34] font-bold">
+                    ₦{walletBalance.toLocaleString()} available
+                  </p>
+                </div>
+              </div>
+              <input
+                type="checkbox"
+                checked={useWallet}
+                onChange={(e) => setUseWallet(e.target.checked)}
+                className="w-4 h-4 accent-[#1E7E34] rounded"
+              />
+            </label>
+          )}
+
+          <div className="flex items-center justify-between p-2.5 rounded-xl bg-[#F4F7F5]">
+            <div className="flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-full bg-white text-[#1E7E34] flex items-center justify-center shrink-0">
+                <CreditCard className="w-4 h-4" />
+              </div>
+              <div>
+                <p className="text-xs font-bold text-gray-900">
+                  {payableTotal <= 0
+                    ? 'Covered by Grocery Wallet'
+                    : 'Pay Online (Paystack)'}
+                </p>
+                <p className="text-[10px] text-gray-400 flex items-center gap-1 mt-0.5">
+                  <Lock className="w-2.5 h-2.5" /> Secured by Paystack
+                </p>
+              </div>
+            </div>
+            <div className="w-4 h-4 rounded-full border-2 border-[#1E7E34] flex items-center justify-center shrink-0">
+              <div className="w-2 h-2 rounded-full bg-[#1E7E34]" />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Voucher / Promo Code */}
+      <div className="bg-white rounded-2xl p-3.5 shadow-[0_3px_14px_rgba(15,61,36,0.03)]">
+        <label className={labelClass}>
+          <Tag className="w-3 h-3 text-[#1E7E34]" /> Voucher / Promo Code
+        </label>
+        {voucher ? (
+          <div className="flex items-center justify-between bg-[#EBF6EF] rounded-xl px-3 py-2">
+            <span className="text-xs font-bold text-[#1E7E34]">
+              {voucher.code} (
+              {voucher.discount_type === 'fixed_amount'
+                ? `₦${(voucher.discount_amount || 0).toLocaleString()} off`
+                : `${voucher.discount_percent}% off`}
+              )
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                setVoucher(null);
+                setVoucherCode('');
+              }}
+              className="text-[#1E7E34] p-0.5"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        ) : (
+          <div className="flex gap-2">
+            <input
+              value={voucherCode}
+              onChange={(e) => setVoucherCode(e.target.value)}
+              placeholder="Enter code"
+              className={`${fieldClass} flex-1`}
+            />
+            <button
+              type="button"
+              onClick={applyVoucher}
+              className="h-10 px-4 rounded-full bg-[#1E7E34] hover:bg-[#176429] text-white text-xs font-bold active:scale-95 transition-all shrink-0"
+            >
+              Apply
+            </button>
+          </div>
+        )}
+        {voucherError && (
+          <p className="text-[11px] text-red-500 mt-1.5">{voucherError}</p>
+        )}
+      </div>
