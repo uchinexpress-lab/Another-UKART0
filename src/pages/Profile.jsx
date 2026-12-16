@@ -137,8 +137,8 @@ export default function Profile() {
     }
   };
 
-  const accountItems = [
-    { icon: PiggyBank, label: 'My Stock-Up Plans (Pay Small-Small)', to: '/stock-up' },
+    const accountItems = [
+    { icon: Wallet, label: 'Wallet History', to: '/stock-up#history' },
     { icon: Package, label: 'My Orders', to: '/orders' },
     { icon: MapPin, label: 'Delivery Addresses', toggle: true },
     { icon: Heart, label: 'Wishlist', to: '/wishlist' },
