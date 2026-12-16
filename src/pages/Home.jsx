@@ -12,7 +12,6 @@ import MealKitBanner from '@/components/home/MealKitBanner';
 import CustomerReviews from '@/components/home/CustomerReviews';
 import InfiniteProductGrid from '@/components/home/InfiniteProductGrid';
 import PullToRefresh from '@/components/home/PullToRefresh';
-import BannerSlider from '@/components/banners/BannerSlider';
 import { currentHourSeed, hourlyShuffle } from '@/lib/hourlyShuffle';
 
 export default function Home() {
@@ -33,7 +32,6 @@ export default function Home() {
       base44.entities.HomepageSection.list(),
     ])
       .then(([pkgs, allProds, revs, hsections]) => {
-        // Products the admin hid stay in the admin panel only.
         const prods = allProds.filter((p) => !p.is_hidden);
         const sMap = {};
         hsections.forEach((s) => {
@@ -69,7 +67,6 @@ export default function Home() {
     loadData();
   }, []);
 
-  // More to Explore reshuffles itself as each new hour starts.
   useEffect(() => {
     const now = Date.now();
     const nextHour = (Math.floor(now / 3600000) + 1) * 3600000;
@@ -87,8 +84,8 @@ export default function Home() {
 
   if (loading) {
     return (
-      <div className="flex justify-center p-8">
-        <div className="w-8 h-8 border-4 border-gray-200 border-t-[#2E7D32] rounded-full animate-spin" />
+      <div className="min-h-screen bg-[#F7F8FA] flex justify-center items-center p-8">
+        <div className="w-7 h-7 border-[3px] border-gray-200 border-t-[#1E7E34] rounded-full animate-spin" />
       </div>
     );
   }
@@ -97,9 +94,9 @@ export default function Home() {
 
   return (
     <PullToRefresh onRefresh={loadData}>
-      <div className="space-y-5 pb-4">
+      <div className="min-h-screen bg-[#F7F8FA] space-y-4 pt-2 pb-16">
         {isSectionVisible('categories', true) && (
-          <div className="px-4 pt-1">
+          <div className="px-4">
             <QuickCategories />
           </div>
         )}
