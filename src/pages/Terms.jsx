@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { FileText, ArrowLeft } from 'lucide-react';
+import { FileText } from 'lucide-react';
 
 const TERMS = `1. Introduction
 These Terms & Conditions govern your access to and use of the Ukart website, mobile app and services. Ukart is a grocery and food-commerce platform operated by UKART Fresh Ventures in Lagos, Nigeria. By accessing the platform, funding a Grocery Wallet, starting a Pay Small-Small plan or placing an order, you agree to these terms.
@@ -77,40 +77,37 @@ These Terms & Conditions are governed by the applicable laws of the Federal Repu
 
 export default function Terms() {
   return (
-    <div className="uk-page space-y-4">
-      <div className="flex items-center justify-between">
-        <Link
-          to="/about"
-          className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground"
-        >
-          <ArrowLeft className="w-4 h-4" />
-          Back to About
-        </Link>
+    <div className="min-h-screen bg-[#F7F8FA] px-4 pt-3.5 pb-24 space-y-3.5 max-w-md mx-auto">
+      <div className="flex items-center justify-end">
         <Link
           to="/privacy"
-          className="text-xs font-medium text-[#2E7D32] hover:underline"
+          className="inline-flex items-center gap-1 bg-[#EBF6EF] hover:bg-[#dceee2] text-[#1E7E34] text-[11px] font-bold px-3 py-1.5 rounded-full transition-colors"
         >
-          Privacy Policy
+          Privacy Policy →
         </Link>
       </div>
 
-      <div className="bg-card rounded-2xl border border-border p-5 space-y-3">
+      <div className="bg-white rounded-2xl p-4 shadow-[0_3px_14px_rgba(15,61,36,0.03)] space-y-3">
         <div className="flex items-center gap-2.5">
-          <div className="w-9 h-9 rounded-xl bg-primary/10 flex items-center justify-center">
-            <FileText className="w-5 h-5 text-[#2E7D32]" />
+          <div className="w-9 h-9 rounded-full bg-[#EBF6EF] flex items-center justify-center shrink-0">
+            <FileText className="w-4 h-4 text-[#1E7E34]" />
           </div>
           <div>
-            <h1 className="uk-title text-lg">Terms & Conditions</h1>
-            <p className="text-xs text-muted-foreground">UKART Fresh Ventures • Updated Dec 2026</p>
+            <h1 className="text-base font-extrabold text-gray-900 tracking-tight leading-tight">
+              Terms &amp; Conditions
+            </h1>
+            <p className="text-[11px] text-gray-400">
+              UKART Fresh Ventures • Updated Dec 2026
+            </p>
           </div>
         </div>
 
-        <div className="text-sm text-muted-foreground leading-relaxed whitespace-pre-line pt-2 border-t border-border">
+        <div className="text-xs text-gray-600 leading-relaxed whitespace-pre-line pt-3 border-t border-gray-100">
           {TERMS}
         </div>
       </div>
 
-      <p className="text-center text-xs text-gray-400">
+      <p className="text-center text-[11px] text-gray-400 pt-1">
         © 2026 UKART Fresh Ventures. All rights reserved.
       </p>
     </div>
