@@ -10,7 +10,7 @@ Ukart provides access to fresh groceries, food essentials, meal kits, live anima
 
 3. Delivery Locations and Times
 Ukart currently serves Lagos State, Nigeria, with two delivery zones:
-Lagos Island: Express same-day delivery with a target delivery time of approximately 30 minutes for eligible locations and orders placed before 5:00 PM.
+Lagos Island: Express same-day delivery with a target delivery time of approximately 30-90 minutes for eligible locations and orders placed before 5:00 PM.
 Lagos Mainland: Scheduled Next-Day Delivery for eligible single groceries, meal kits and packages (orders placed today are batched and delivered the following day between 10:00 AM and 4:00 PM).
 Completed Pay Small-Small Stock-Up Plans: Fulfilled and delivered within 1–3 days after the plan reaches 100% payment.
 These are estimated delivery windows, not guaranteed deadlines. Traffic, weather, order volume, sourcing requirements and rider availability may affect delivery. Customers must provide accurate contact information, delivery addresses and landmarks and remain available to receive their orders.
