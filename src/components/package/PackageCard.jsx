@@ -12,7 +12,7 @@ const badgeColors = {
 
 export default function PackageCard({ pkg, className }) {
   const navigate = useNavigate();
-  const widthClass = className || 'w-52 flex-shrink-0';
+    const widthClass = className || 'w-44 flex-shrink-0';
   const displayPrice = pkg.starting_price ?? pkg.total_price ?? 0;
   const oldPrice = pkg.original_total ?? 0;
   const isLivestock = pkg.group === 'livestock';
