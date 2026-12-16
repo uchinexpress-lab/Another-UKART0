@@ -46,7 +46,7 @@ export default function PackageDetail() {
   const [zone, setZone] = useState('island');
   const [firstDeposit, setFirstDeposit] = useState(500);
   const [autoDebit, setAutoDebit] = useState(true);
-  const [deliveryDate, setDeliveryDate] = useState(addDaysISO(32));
+  const [deliveryDate, setDeliveryDate] = useState(addDaysISO(30))
   const [address, setAddress] = useState('');
   const [landmark, setLandmark] = useState('');
   const [phone, setPhone] = useState('');
@@ -96,7 +96,7 @@ export default function PackageDetail() {
       : Math.max(500, Math.ceil(remainingAfterFirst / remainingDays));
 
   useEffect(() => {
-    setDeliveryDate(addDaysISO(effectiveDays + 2));
+    setDeliveryDate(addDaysISO(effectiveDays));
   }, [effectiveDays]);
 
   useEffect(() => {
@@ -594,7 +594,7 @@ export default function PackageDetail() {
 
               <p className="text-[10px] text-[#0F3D24]/80 flex items-center justify-center gap-1 font-medium">
                 <ShieldCheck className="w-3.5 h-3.5 text-[#1B7A43] shrink-0" />
-                Price locked {effectiveDays} days • Delivers 1–3 days after completion
+                Price locked {effectiveDays} days • Delivers on {deliveryDate} (even if paid early)
               </p>
             </div>
             {/* Deposit & Delivery Zone */}
