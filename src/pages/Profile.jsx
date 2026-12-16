@@ -29,38 +29,42 @@ import { toast } from '@/components/ui/use-toast';
 
 function MenuSection({ items, showAddresses, setShowAddresses, navigate }) {
   return (
-    <div className="uk-card overflow-hidden divide-y divide-border">
+    <div className="bg-white rounded-3xl overflow-hidden shadow-[0_4px_20px_rgba(15,61,36,0.03)] divide-y divide-gray-100/80">
       {items.map((item, i) => (
         <div key={i}>
           {item.toggle ? (
             <motion.button
-              whileTap={{ scale: 0.995 }}
-              className="uk-row"
+              type="button"
+              whileTap={{ scale: 0.99 }}
+              className="w-full px-4 py-3.5 flex items-center gap-3.5 hover:bg-gray-50/70 transition-colors"
               onClick={() => setShowAddresses((v) => !v)}
             >
-              <span className="w-9 h-9 rounded-full bg-secondary flex items-center justify-center shrink-0">
-                <item.icon className="w-[18px] h-[18px] text-[#2E7D32]" strokeWidth={1.9} />
+              <span className="w-9 h-9 rounded-full bg-[#EBF6EF] flex items-center justify-center shrink-0">
+                <item.icon className="w-[17px] h-[17px] text-[#1B7A43]" strokeWidth={2} />
               </span>
-              <span className="text-[13px] font-medium text-foreground flex-1 text-left">
+              <span className="text-[13px] font-semibold text-gray-800 flex-1 text-left">
                 {item.label}
               </span>
               <ChevronDown
-                className={`w-4 h-4 text-muted-foreground transition-transform ${showAddresses ? 'rotate-180' : ''}`}
+                className={`w-4 h-4 text-gray-400 transition-transform ${
+                  showAddresses ? 'rotate-180' : ''
+                }`}
               />
             </motion.button>
           ) : (
             <motion.button
-              whileTap={{ scale: 0.995 }}
-              className="uk-row"
+              type="button"
+              whileTap={{ scale: 0.99 }}
+              className="w-full px-4 py-3.5 flex items-center gap-3.5 hover:bg-gray-50/70 transition-colors"
               onClick={() => navigate(item.to)}
             >
-              <span className="w-9 h-9 rounded-full bg-secondary flex items-center justify-center shrink-0">
-                <item.icon className="w-[18px] h-[18px] text-[#2E7D32]" strokeWidth={1.9} />
+              <span className="w-9 h-9 rounded-full bg-[#EBF6EF] flex items-center justify-center shrink-0">
+                <item.icon className="w-[17px] h-[17px] text-[#1B7A43]" strokeWidth={2} />
               </span>
-              <span className="text-[13px] font-medium text-foreground flex-1 text-left">
+              <span className="text-[13px] font-semibold text-gray-800 flex-1 text-left">
                 {item.label}
               </span>
-              <ChevronRight className="w-4 h-4 text-muted-foreground" />
+              <ChevronRight className="w-4 h-4 text-gray-400" />
             </motion.button>
           )}
           {item.toggle && (
@@ -72,7 +76,7 @@ function MenuSection({ items, showAddresses, setShowAddresses, navigate }) {
                   exit={{ height: 0, opacity: 0 }}
                   className="overflow-hidden"
                 >
-                  <div className="px-4 pb-3">
+                  <div className="px-4 pb-3.5 pt-1">
                     <SavedAddresses />
                   </div>
                 </motion.div>
@@ -128,78 +132,100 @@ export default function Profile() {
     { icon: Info, label: 'About Ukart', to: '/about' },
   ];
   return (
-    <div className="uk-page space-y-5">
+    <div className="min-h-screen bg-[#F7F8FA] px-4 pt-4 pb-28 space-y-5 max-w-md mx-auto">
+      {/* Clean User Header Card */}
       <motion.button
-        whileTap={{ scale: 0.995 }}
+        type="button"
+        whileTap={{ scale: 0.99 }}
         onClick={() => navigate('/account')}
-        className="w-full uk-card p-4 flex items-center gap-3.5"
+        className="w-full bg-white rounded-3xl p-4 shadow-[0_4px_20px_rgba(15,61,36,0.03)] flex items-center gap-3.5 text-left"
       >
         {user?.avatar_url ? (
-          <Image
-            src={user.avatar_url}
-            fittingType="fill"
-            className="w-14 h-14 rounded-full object-cover"
-          />
+          <div className="w-14 h-14 rounded-full overflow-hidden ring-2 ring-[#EBF6EF] shrink-0">
+            <Image
+              src={user.avatar_url}
+              alt={user?.full_name || 'Profile'}
+              fittingType="cover"
+              className="w-full h-full object-cover"
+            />
+          </div>
         ) : (
-          <div className="w-14 h-14 rounded-full bg-[#2E7D32] flex items-center justify-center text-white">
-            <UserIcon className="w-6 h-6" />
+          <div className="w-14 h-14 rounded-full bg-[#EBF6EF] text-[#1B7A43] flex items-center justify-center shrink-0">
+            <UserIcon className="w-6 h-6" strokeWidth={2.2} />
           </div>
         )}
-        <div className="flex-1 text-left min-w-0">
-          <h2 className="text-[15px] font-bold text-foreground truncate">
+
+        <div className="flex-1 min-w-0">
+          <h2 className="text-[16px] font-extrabold text-gray-900 tracking-tight truncate">
             {user?.full_name || 'Welcome to Ukart'}
           </h2>
-          <p className="text-[12px] text-muted-foreground truncate">
+          <p className="text-xs text-gray-500 truncate mt-0.5">
             {user?.email || 'No Market Wahala'}
           </p>
-          <span className="text-[11px] text-[#2E7D32] font-bold">Edit profile</span>
         </div>
-        <ChevronRight className="w-4 h-4 text-muted-foreground" />
+
+        <span className="inline-flex items-center gap-1 bg-[#F4F7F5] text-gray-700 text-[11px] font-bold px-3 py-1.5 rounded-full shrink-0">
+          Edit <ChevronRight className="w-3.5 h-3.5 text-gray-400" />
+        </span>
       </motion.button>
 
-      <div className="rounded-2xl bg-gradient-to-br from-[#1B5E20] to-[#2E7D32] text-white p-4 shadow-sm space-y-3">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-full bg-white/15 flex items-center justify-center">
+      {/* Signature Deep Botanical Wallet Card */}
+      <div className="rounded-3xl bg-gradient-to-br from-[#0F3D24] to-[#1B7A43] text-white p-4.5 shadow-[0_8px_24px_rgba(15,61,36,0.14)] space-y-3.5">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5">
+            <div className="w-9 h-9 rounded-full bg-white/15 backdrop-blur-xs flex items-center justify-center shrink-0">
               <Wallet className="w-4 h-4 text-white" />
             </div>
             <div>
-              <p className="text-[11px] text-white/80 font-medium">Ukart Grocery Wallet</p>
-              <p className="text-xl font-extrabold tracking-tight">
+              <p className="text-[11px] text-white/75 font-medium leading-none mb-1">
+                Ukart Grocery Wallet
+              </p>
+              <p className="text-xl font-extrabold tracking-tight leading-none">
                 ₦{walletBalance.toLocaleString()}
               </p>
             </div>
           </div>
+
           <button
+            type="button"
             onClick={() => navigate('/stock-up')}
-            className="flex items-center gap-1 bg-white text-[#1B5E20] text-xs font-bold px-3 py-2 rounded-xl active:scale-95 transition-transform"
+            className="flex items-center gap-1 bg-white hover:bg-gray-50 text-[#0F3D24] text-xs font-bold px-3.5 py-2 rounded-full shadow-xs active:scale-95 transition-all shrink-0"
           >
-            <Plus className="w-3.5 h-3.5" /> Fund / Plans
+            <Plus className="w-3.5 h-3.5 stroke-[2.5]" /> Fund / Plans
           </button>
         </div>
 
         {user?.dva_account_number ? (
-          <div className="bg-black/20 rounded-xl px-3 py-2.5 flex items-center justify-between gap-2">
+          <div className="bg-black/20 backdrop-blur-xs rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-2">
             <div className="min-w-0">
-              <p className="text-[10px] uppercase tracking-wider text-white/70 font-semibold">
+              <p className="text-[9.5px] uppercase tracking-wider text-white/70 font-semibold">
                 {user.dva_bank_name || 'Virtual Account'} • Auto-Credits Wallet
               </p>
-              <p className="text-sm font-bold tracking-wider truncate">
+              <p className="text-sm font-extrabold tracking-wider truncate mt-0.5">
                 {user.dva_account_number}
               </p>
-              <p className="text-[11px] text-white/80 truncate">{user.dva_account_name}</p>
+              <p className="text-[11px] text-white/75 truncate">
+                {user.dva_account_name}
+              </p>
             </div>
             <button
+              type="button"
               onClick={copyAccountNumber}
-              className="shrink-0 bg-white/15 hover:bg-white/25 p-2 rounded-lg active:scale-95 transition-transform"
+              className="shrink-0 w-9 h-9 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center active:scale-90 transition-all"
               title="Copy account number"
             >
-              {copiedAcct ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
+              {copiedAcct ? (
+                <Check className="w-4 h-4" />
+              ) : (
+                <Copy className="w-4 h-4" />
+              )}
             </button>
           </div>
         ) : (
-          <p className="text-[11px] text-white/85 bg-black/15 rounded-xl px-3 py-2">
-            Fund your wallet anytime or start a <strong>Pay Small-Small Stock-Up Plan</strong>—daily auto-debits keep your monthly groceries on track.
+          <p className="text-[11px] text-white/85 bg-black/15 rounded-2xl px-3.5 py-2.5 leading-relaxed">
+            Fund your wallet anytime or start a{' '}
+            <strong>Pay Small-Small Stock-Up Plan</strong>—daily auto-debits keep
+            your monthly groceries on track.
           </p>
         )}
       </div>
@@ -207,8 +233,11 @@ export default function Profile() {
       <AdminEntry />
       <ReferEarn />
 
+      {/* Account Section */}
       <div>
-        <h2 className="uk-section-label mb-2 px-1">Account</h2>
+        <h2 className="text-[11px] font-bold uppercase tracking-wider text-gray-400 mb-2 px-1">
+          Account
+        </h2>
         <MenuSection
           items={accountItems}
           showAddresses={showAddresses}
@@ -217,8 +246,11 @@ export default function Profile() {
         />
       </div>
 
+      {/* Support Section */}
       <div>
-        <h2 className="uk-section-label mb-2 px-1">Support</h2>
+        <h2 className="text-[11px] font-bold uppercase tracking-wider text-gray-400 mb-2 px-1">
+          Support
+        </h2>
         <MenuSection
           items={supportItems}
           showAddresses={showAddresses}
@@ -227,43 +259,71 @@ export default function Profile() {
         />
       </div>
 
+      {/* Admin Section */}
       {isAdmin && (
         <div>
-          <h2 className="uk-section-label mb-2 px-1">Admin</h2>
-          <div className="uk-card overflow-hidden divide-y divide-border">
-            <motion.button whileTap={{ scale: 0.995 }} className="uk-row" onClick={() => navigate('/admin/orders')}>
-              <span className="w-9 h-9 rounded-full bg-secondary flex items-center justify-center shrink-0">
-                <ClipboardList className="w-[18px] h-[18px] text-[#2E7D32]" strokeWidth={1.9} />
+          <h2 className="text-[11px] font-bold uppercase tracking-wider text-gray-400 mb-2 px-1">
+            Admin
+          </h2>
+          <div className="bg-white rounded-3xl overflow-hidden shadow-[0_4px_20px_rgba(15,61,36,0.03)] divide-y divide-gray-100/80">
+            <motion.button
+              type="button"
+              whileTap={{ scale: 0.99 }}
+              className="w-full px-4 py-3.5 flex items-center gap-3.5 hover:bg-gray-50/70 transition-colors"
+              onClick={() => navigate('/admin/orders')}
+            >
+              <span className="w-9 h-9 rounded-full bg-[#EBF6EF] flex items-center justify-center shrink-0">
+                <ClipboardList className="w-[17px] h-[17px] text-[#1B7A43]" strokeWidth={2} />
               </span>
-              <span className="text-[13px] font-medium text-foreground flex-1 text-left">Manage Orders</span>
-              <ChevronRight className="w-4 h-4 text-muted-foreground" />
+              <span className="text-[13px] font-semibold text-gray-800 flex-1 text-left">
+                Manage Orders
+              </span>
+              <ChevronRight className="w-4 h-4 text-gray-400" />
             </motion.button>
-            <motion.button whileTap={{ scale: 0.995 }} className="uk-row" onClick={() => navigate('/admin/tickets')}>
-              <span className="w-9 h-9 rounded-full bg-secondary flex items-center justify-center shrink-0">
-                <HelpCircle className="w-[18px] h-[18px] text-[#2E7D32]" strokeWidth={1.9} />
+
+            <motion.button
+              type="button"
+              whileTap={{ scale: 0.99 }}
+              className="w-full px-4 py-3.5 flex items-center gap-3.5 hover:bg-gray-50/70 transition-colors"
+              onClick={() => navigate('/admin/tickets')}
+            >
+              <span className="w-9 h-9 rounded-full bg-[#EBF6EF] flex items-center justify-center shrink-0">
+                <HelpCircle className="w-[17px] h-[17px] text-[#1B7A43]" strokeWidth={2} />
               </span>
-              <span className="text-[13px] font-medium text-foreground flex-1 text-left">Support Tickets</span>
-              <ChevronRight className="w-4 h-4 text-muted-foreground" />
+              <span className="text-[13px] font-semibold text-gray-800 flex-1 text-left">
+                Support Tickets
+              </span>
+              <ChevronRight className="w-4 h-4 text-gray-400" />
             </motion.button>
-            <motion.button whileTap={{ scale: 0.995 }} className="uk-row" onClick={() => navigate('/admin/settings')}>
-              <span className="w-9 h-9 rounded-full bg-secondary flex items-center justify-center shrink-0">
-                <Settings className="w-[18px] h-[18px] text-[#2E7D32]" strokeWidth={1.9} />
+
+            <motion.button
+              type="button"
+              whileTap={{ scale: 0.99 }}
+              className="w-full px-4 py-3.5 flex items-center gap-3.5 hover:bg-gray-50/70 transition-colors"
+              onClick={() => navigate('/admin/settings')}
+            >
+              <span className="w-9 h-9 rounded-full bg-[#EBF6EF] flex items-center justify-center shrink-0">
+                <Settings className="w-[17px] h-[17px] text-[#1B7A43]" strokeWidth={2} />
               </span>
-              <span className="text-[13px] font-medium text-foreground flex-1 text-left">Notification Settings</span>
-              <ChevronRight className="w-4 h-4 text-muted-foreground" />
+              <span className="text-[13px] font-semibold text-gray-800 flex-1 text-left">
+                Notification Settings
+              </span>
+              <ChevronRight className="w-4 h-4 text-gray-400" />
             </motion.button>
           </div>
         </div>
       )}
 
+      {/* Clean Log Out Button */}
       <button
+        type="button"
         onClick={handleLogout}
-        className="w-full uk-card p-4 flex items-center gap-3 active:bg-red-50 transition-colors"
+        className="w-full bg-white hover:bg-red-50/60 rounded-3xl px-4 py-3.5 shadow-[0_4px_20px_rgba(15,61,36,0.03)] flex items-center gap-3.5 active:scale-[0.99] transition-all"
       >
         <span className="w-9 h-9 rounded-full bg-red-50 flex items-center justify-center shrink-0">
-          <LogOut className="w-[18px] h-[18px] text-red-500" />
+          <LogOut className="w-[17px] h-[17px] text-red-500" />
         </span>
-        <span className="text-[13px] font-semibold text-red-500">Log Out</span>
+        <span className="text-[13px] font-bold text-red-500">Log Out</span>
       </button>
     </div>
   );
