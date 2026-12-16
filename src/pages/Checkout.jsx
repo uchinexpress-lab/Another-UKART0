@@ -789,3 +789,148 @@ export default function Checkout() {
           <p className="text-[11px] text-red-500 mt-1.5">{voucherError}</p>
         )}
       </div>
+      {/* Order Summary */}
+      <div className="bg-white rounded-2xl p-3.5 shadow-[0_3px_14px_rgba(15,61,36,0.03)] space-y-2">
+        <p className="text-xs font-extrabold text-gray-900 mb-1">Order Summary</p>
+
+        <div className="flex justify-between text-xs">
+          <span className="text-gray-500">Subtotal</span>
+          <span className="text-gray-900 font-semibold">₦{total.toLocaleString()}</span>
+        </div>
+
+        {livestockItems.length > 0 && regularItems.length > 0 ? (
+          <>
+            <div className="flex justify-between text-xs">
+              <span className="text-gray-500">
+                Grocery delivery {heavyLoadFee > 0 ? '(incl. heavy load)' : ''}
+                {deliveryDiscount > 0 && (
+                  <span className="block text-[10.5px] font-bold text-[#1E7E34]">
+                    {displayDiscountPercent}% splash discount
+                  </span>
+                )}
+              </span>
+              <span className="text-right">
+                {deliveryDiscount > 0 && (
+                  <span className="block text-[10.5px] text-gray-400 line-through">
+                    ₦{regularDeliveryBase.toLocaleString()}
+                  </span>
+                )}
+                <span className="text-gray-900 font-semibold">
+                  {baseRegularDelivery === 0
+                    ? 'Free'
+                    : `₦${baseRegularDelivery.toLocaleString()}`}
+                </span>
+              </span>
+            </div>
+            <div className="flex justify-between text-xs">
+              <span className="text-gray-500">Live animal delivery</span>
+              <span className="text-gray-900 font-semibold">
+                ₦{livestockDeliveryFee.toLocaleString()}
+              </span>
+            </div>
+          </>
+        ) : (
+          <div className="flex justify-between text-xs">
+            <span className="text-gray-500">
+              Delivery fee {heavyLoadFee > 0 ? '(incl. heavy load)' : ''}
+              {deliveryDiscount > 0 && (
+                <span className="block text-[10.5px] font-bold text-[#1E7E34]">
+                  {displayDiscountPercent}% splash discount
+                </span>
+              )}
+            </span>
+            <span className="text-right">
+              {deliveryDiscount > 0 && (
+                <span className="block text-[10.5px] text-gray-400 line-through">
+                  ₦{deliveryBase.toLocaleString()}
+                </span>
+              )}
+              <span className="text-gray-900 font-semibold">
+                {deliveryFee === 0 ? 'Free' : `₦${deliveryFee.toLocaleString()}`}
+              </span>
+            </span>
+          </div>
+        )}
+
+        <div className="flex justify-between text-xs">
+          <span className="text-gray-500">Service fee</span>
+          <span className="text-gray-900 font-semibold">
+            ₦{serviceFee.toLocaleString()}
+          </span>
+        </div>
+
+        {firstOrderDiscount > 0 && (
+          <div className="flex justify-between text-xs">
+            <span className="text-gray-500">First Order Discount</span>
+            <span className="text-[#1E7E34] font-bold">
+              −₦{firstOrderDiscount.toLocaleString()}
+            </span>
+          </div>
+        )}
+
+        {referralDiscount + voucherDiscount > 0 && (
+          <div className="flex justify-between text-xs">
+            <span className="text-gray-500">
+              Discount {voucher ? `(${voucher.code})` : ''}
+            </span>
+            <span className="text-[#1E7E34] font-bold">
+              −₦{(referralDiscount + voucherDiscount).toLocaleString()}
+            </span>
+          </div>
+        )}
+
+        {walletApplied > 0 && (
+          <div className="flex justify-between text-xs">
+            <span className="text-[#1E7E34] font-semibold">Grocery Wallet Applied</span>
+            <span className="text-[#1E7E34] font-bold">
+              −₦{walletApplied.toLocaleString()}
+            </span>
+          </div>
+        )}
+
+        <div className="border-t border-gray-100 pt-2 flex justify-between items-center">
+          <span className="text-xs font-extrabold text-gray-900">
+            {walletApplied > 0 ? 'Amount to Pay' : 'Total'}
+          </span>
+          <span className="text-base font-extrabold text-[#1E7E34]">
+            ₦{payableTotal.toLocaleString()}
+          </span>
+        </div>
+      </div>
+
+      {/* Zone-Aware Delivery Timing Notice */}
+      <div className="bg-white rounded-2xl p-3 shadow-[0_3px_14px_rgba(15,61,36,0.03)] flex items-start gap-2.5">
+        <Clock className="w-4 h-4 text-[#1E7E34] shrink-0 mt-0.5" />
+        <p className="text-[11px] font-medium text-gray-600 leading-relaxed">
+          {zone === 'mainland'
+            ? 'Lagos Mainland Next-Day Delivery: Orders placed today are batched and delivered tomorrow between 10am – 4pm.'
+            : 'Lagos Island Express: Delivered in minutes (orders placed from 5pm will be delivered the next day).'}
+        </p>
+      </div>
+
+      {/* Primary Pill Pay CTA */}
+      <div className="pt-1">
+        <button
+          type="button"
+          onClick={placeOrder}
+          disabled={!canPlace}
+          className="w-full h-11 rounded-full bg-[#1E7E34] hover:bg-[#176429] disabled:opacity-50 text-white text-xs font-bold flex items-center justify-center gap-2 shadow-[0_4px_14px_rgba(30,126,52,0.24)] active:scale-98 transition-all"
+        >
+          {placing ? (
+            <>
+              <Loader2 className="w-4 h-4 animate-spin" /> Placing order...
+            </>
+          ) : payableTotal <= 0 ? (
+            <>Pay ₦{grandTotal.toLocaleString()} with Grocery Wallet</>
+          ) : walletApplied > 0 ? (
+            <>
+              Pay ₦{payableTotal.toLocaleString()} (₦{walletApplied.toLocaleString()} Wallet Applied)
+            </>
+          ) : (
+            <>Pay ₦{grandTotal.toLocaleString()}</>
+          )}
+        </button>
+      </div>
+    </div>
+  );
+}
