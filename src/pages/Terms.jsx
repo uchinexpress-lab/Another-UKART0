@@ -12,7 +12,7 @@ Ukart provides access to fresh groceries, food essentials, meal kits, live anima
 Ukart currently serves Lagos State, Nigeria, with two delivery zones:
 Lagos Island: Express same-day delivery with a target delivery time of approximately 30-90 minutes for eligible locations and orders placed before 5:00 PM.
 Lagos Mainland: Scheduled Next-Day Delivery for eligible single groceries, meal kits and packages (orders placed today are batched and delivered the following day between 10:00 AM and 4:00 PM).
-Completed Pay Small-Small Stock-Up Plans: Fulfilled and delivered within 1–3 days after the plan reaches 100% payment.
+Pay Small-Small Stock-Up Plans: Fulfilled and delivered on your scheduled plan completion date (1 month / 30 days or 2 months / 60 days, or your adjusted plan end date), even if you complete payment earlier.
 These are estimated delivery windows, not guaranteed deadlines. Traffic, weather, order volume, sourcing requirements and rider availability may affect delivery. Customers must provide accurate contact information, delivery addresses and landmarks and remain available to receive their orders.
 
 4. Orders and Confirmation
@@ -24,7 +24,7 @@ Customers may lock in the price of an eligible grocery package and pay in instal
 Minimum Installment & Duration Adjustment: The minimum deposit and daily installment is ₦500. Where a selected 30-day or 60-day duration would result in a daily split below ₦500/day, Ukart automatically shortens the plan duration to the exact number of days that keeps the daily split at or above ₦500/day with no extra days.
 Price Lock & Grace Period: Your package price (plus applicable delivery fee) is locked upon your first confirmed deposit of at least ₦500 for the duration of your plan, plus a 15-day grace period. If a plan is not 100% funded by the end of the 15-day grace period, Ukart may close the uncompleted plan and credit the paid balance to your Ukart Grocery Wallet (or adjust the bundle to current market prices upon request).
 Daily Auto-Debit Authorization: When you enable auto-debit on a Stock-Up Plan, you authorize Ukart to automatically deduct up to your scheduled daily installment from your Ukart Grocery Wallet each morning at 7:00 AM until the plan reaches 100%. You may pause or resume auto-debit at any time from your Stock-Up dashboard.
-Fulfilment After Completion: Once a Stock-Up Plan reaches 100% payment, it automatically converts into a confirmed Paid order and is delivered within 1–3 days.
+Fulfilment on Scheduled Date: Even if you complete 100% payment ahead of schedule, your package price and items remain reserved and your order is dispatched and delivered on your scheduled plan end date (30 days, 60 days, or your adjusted plan completion date).
 
 6. Ukart Grocery Wallet & Dedicated Virtual Accounts
 The Ukart Grocery Wallet is a closed-loop prepayment balance maintained strictly for purchasing groceries, meal kits, packages and Stock-Up Plans on Ukart. It is not a bank deposit, savings account or investment product and does not earn interest.
