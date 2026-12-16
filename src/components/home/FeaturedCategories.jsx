@@ -2,15 +2,6 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { base44 } from '@/api/base44Client';
 
-const tileColors = [
-  'bg-[#E8F5E9]',
-  'bg-[#FFF8E1]',
-  'bg-[#FCE4EC]',
-  'bg-[#FFF3E0]',
-  'bg-[#F3E5F5]',
-  'bg-[#E0F7FA]',
-];
-
 export default function FeaturedCategories() {
   const navigate = useNavigate();
   const [categories, setCategories] = useState([]);
@@ -34,9 +25,11 @@ export default function FeaturedCategories() {
 
   return (
     <section className="px-4">
-      <h2 className="text-lg font-bold text-gray-900 mb-2">Shop by Category</h2>
+      <h2 className="text-base font-extrabold text-gray-900 tracking-tight mb-2.5">
+        Shop by Category
+      </h2>
       <div className="grid grid-cols-3 gap-2.5">
-        {categories.map((cat, i) => {
+        {categories.map((cat) => {
           const slug =
             cat.slug ||
             cat.name
@@ -48,14 +41,11 @@ export default function FeaturedCategories() {
           return (
             <button
               key={cat.id || slug}
+              type="button"
               onClick={() => navigate(`/shop/${slug}`)}
-              className="bg-white rounded-2xl border border-gray-100 p-2.5 flex flex-col items-center gap-1.5 active:scale-95 transition-transform"
+              className="bg-white rounded-2xl p-2.5 shadow-[0_3px_14px_rgba(15,61,36,0.03)] hover:shadow-[0_6px_18px_rgba(15,61,36,0.06)] flex flex-col items-center gap-1.5 active:scale-95 transition-all"
             >
-              <div
-                className={`w-14 h-14 rounded-2xl overflow-hidden flex items-center justify-center ${
-                  tileColors[i % tileColors.length]
-                }`}
-              >
+              <div className="w-12 h-12 rounded-xl bg-[#F4F7F5] overflow-hidden flex items-center justify-center shrink-0">
                 {imgSrc ? (
                   <img
                     src={imgSrc}
@@ -63,15 +53,15 @@ export default function FeaturedCategories() {
                     className="w-full h-full object-cover"
                   />
                 ) : (
-                  <span className="text-2xl">{cat.icon || '🛒'}</span>
+                  <span className="text-xl">{cat.icon || '🛒'}</span>
                 )}
               </div>
               <div className="text-center w-full">
-                <p className="text-xs font-bold text-gray-900 leading-tight line-clamp-1">
+                <p className="text-[11px] font-bold text-gray-900 leading-tight line-clamp-1">
                   {cat.name}
                 </p>
                 {cat.subtitle && (
-                  <p className="text-[10px] text-gray-500 leading-tight line-clamp-1 mt-0.5">
+                  <p className="text-[9.5px] text-gray-400 leading-tight line-clamp-1 mt-0.5">
                     {cat.subtitle}
                   </p>
                 )}
