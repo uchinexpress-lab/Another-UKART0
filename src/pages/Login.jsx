@@ -1,18 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import {
-  Mail,
-  Lock,
-  Loader2,
-  Eye,
-  EyeOff,
-  ArrowRight,
-  ChevronRight,
-} from "lucide-react";
+import { Loader2, Eye, EyeOff, ArrowRight, ChevronRight } from "lucide-react";
 import GoogleIcon from "@/components/GoogleIcon";
 import AppleIcon from "@/components/AppleIcon";
 import AuthShell from "@/components/auth/AuthShell";
@@ -59,7 +48,10 @@ export default function Login() {
     try {
       base44.auth.loginWithProvider("google", returnTo);
     } catch (err) {
-      setError(err?.message || "Google sign-in could not start. Please try again or use email login.");
+      setError(
+        err?.message ||
+          "Google sign-in could not start. Please try again or use email login."
+      );
     }
   };
 
@@ -72,87 +64,44 @@ export default function Login() {
     enterGuest();
     navigate("/");
   };
-
   return (
     <AuthShell
-      title="Welcome back 👋"
+      title="Welcome back"
       subtitle="Fresh groceries are just a few taps away."
     >
       {error && (
-        <div className="mb-4 p-3 rounded-xl bg-destructive/10 text-destructive text-sm">
+        <div className="mb-5 p-3 rounded-2xl bg-red-50 text-red-600 text-xs font-medium text-center">
           {error}
         </div>
       )}
 
-      {isIOS && (
-        <Button
-          variant="outline"
-          className="w-full h-12 text-sm font-medium rounded-xl mb-3"
-          onClick={handleApple}
-        >
-          <AppleIcon className="w-5 h-5 mr-2" />
-          Continue with Apple
-        </Button>
-      )}
-      <Button
-        variant="outline"
-        className="w-full h-12 text-sm font-medium rounded-xl mb-4"
-        onClick={handleGoogle}
-      >
-        <GoogleIcon className="w-5 h-5 mr-2" />
-        Continue with Google
-      </Button>
-
-      <div className="relative mb-4">
-        <div className="absolute inset-0 flex items-center">
-          <div className="w-full border-t border-border" />
-        </div>
-        <div className="relative flex justify-center text-xs">
-          <span className="bg-background px-3 text-muted-foreground uppercase tracking-wide">
-            or
-          </span>
-        </div>
-      </div>
-
-      <form onSubmit={handleSubmit} className="space-y-4">
+      {/* Minimalist Bottom-Underline Form */}
+      <form onSubmit={handleSubmit} className="space-y-5">
         <div>
-          <Label className="mb-1.5 block">Email Address</Label>
-          <div className="relative">
-            <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-            <Input
-              type="email"
-              placeholder="you@example.com"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className="pl-10 h-12 rounded-xl"
-              required
-            />
-          </div>
+          <input
+            type="email"
+            placeholder="Email address"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            className="w-full h-11 bg-transparent border-0 border-b border-gray-200 focus:border-[#1B7A43] focus:outline-none text-sm text-gray-900 placeholder:text-gray-400 transition-colors"
+            required
+          />
         </div>
+
         <div>
-          <div className="flex items-center justify-between mb-1.5">
-            <Label>Password</Label>
-            <Link
-              to="/forgot-password"
-              className="text-xs text-primary font-medium hover:underline"
-            >
-              Forgot Password?
-            </Link>
-          </div>
           <div className="relative">
-            <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-            <Input
+            <input
               type={showPwd ? "text" : "password"}
-              placeholder="••••••••"
+              placeholder="Password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="pl-10 pr-10 h-12 rounded-xl"
+              className="w-full h-11 pr-9 bg-transparent border-0 border-b border-gray-200 focus:border-[#1B7A43] focus:outline-none text-sm text-gray-900 placeholder:text-gray-400 transition-colors"
               required
             />
             <button
               type="button"
               onClick={() => setShowPwd((v) => !v)}
-              className="absolute right-3.5 top-1/2 -translate-y-1/2 text-muted-foreground"
+              className="absolute right-1 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 p-1"
               aria-label="Toggle password"
             >
               {showPwd ? (
@@ -162,40 +111,84 @@ export default function Login() {
               )}
             </button>
           </div>
+          <div className="flex justify-end mt-2">
+            <Link
+              to="/forgot-password"
+              className="text-xs font-semibold text-[#1B7A43] hover:underline"
+            >
+              Forgot Password?
+            </Link>
+          </div>
         </div>
-        <Button
+
+        {/* Pill Primary Action Button */}
+        <button
           type="submit"
-          className="w-full h-12 font-semibold rounded-xl text-base"
           disabled={loading}
+          className="w-full h-12 rounded-full bg-[#1B7A43] hover:bg-[#0F3D24] text-white font-bold text-sm flex items-center justify-center gap-2 shadow-[0_6px_20px_rgba(27,122,67,0.24)] active:scale-[0.98] transition-all mt-2"
         >
           {loading ? (
             <>
-              <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+              <Loader2 className="w-4 h-4 animate-spin" />
               Logging in...
             </>
           ) : (
             <>
-              Log In <ArrowRight className="w-4 h-4 ml-1.5" />
+              Log In <ArrowRight className="w-4 h-4 stroke-[2.2]" />
             </>
           )}
-        </Button>
+        </button>
       </form>
 
-      <p className="text-center text-sm text-muted-foreground mt-6">
-        Don't have an account?{" "}
+      {/* Subtle Divider */}
+      <div className="relative my-6">
+        <div className="absolute inset-0 flex items-center">
+          <div className="w-full border-t border-gray-100" />
+        </div>
+        <div className="relative flex justify-center text-[11px]">
+          <span className="bg-white px-3 text-gray-400 font-medium">or</span>
+        </div>
+      </div>
+
+      {/* Social Pill Buttons */}
+      <div className="space-y-2.5">
+        {isIOS && (
+          <button
+            type="button"
+            onClick={handleApple}
+            className="w-full h-11 rounded-full bg-[#F4F7F5] hover:bg-gray-200/70 text-gray-800 text-xs font-bold flex items-center justify-center gap-2 active:scale-[0.98] transition-all"
+          >
+            <AppleIcon className="w-4 h-4" />
+            Continue with Apple
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={handleGoogle}
+          className="w-full h-11 rounded-full bg-[#F4F7F5] hover:bg-gray-200/70 text-gray-800 text-xs font-bold flex items-center justify-center gap-2 active:scale-[0.98] transition-all"
+        >
+          <GoogleIcon className="w-4 h-4" />
+          Continue with Google
+        </button>
+      </div>
+
+      {/* Bottom Links */}
+      <p className="text-center text-xs text-gray-500 mt-7">
+        Don&apos;t have an account?{" "}
         <Link
           to={`/register?returnTo=${encodeURIComponent(returnTo)}`}
-          className="text-primary font-semibold hover:underline"
+          className="text-[#1B7A43] font-bold hover:underline"
         >
           Create Account
         </Link>
       </p>
 
       <button
+        type="button"
         onClick={handleGuest}
-        className="w-full mt-3 flex items-center justify-center gap-1 text-sm font-medium text-muted-foreground hover:text-primary transition-colors"
+        className="w-full mt-3.5 flex items-center justify-center gap-1 text-xs font-semibold text-gray-400 hover:text-[#1B7A43] transition-colors"
       >
-        Continue as Guest <ChevronRight className="w-4 h-4" />
+        Continue as Guest <ChevronRight className="w-3.5 h-3.5" />
       </button>
     </AuthShell>
   );
