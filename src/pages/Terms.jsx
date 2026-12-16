@@ -26,7 +26,7 @@ Price Lock & Grace Period: Your package price (plus applicable delivery fee) is 
 Daily Auto-Debit Authorization: When you enable auto-debit on a Stock-Up Plan, you authorize Ukart to automatically deduct up to your scheduled daily installment from your Ukart Grocery Wallet each morning at 7:00 AM until the plan reaches 100%. You may pause or resume auto-debit at any time from your Stock-Up dashboard.
 Fulfilment on Scheduled Date: Even if you complete 100% payment ahead of schedule, your package price and items remain reserved and your order is dispatched and delivered on your scheduled plan end date (30 days, 60 days, or your adjusted plan completion date).
 
-6. Ukart Grocery Wallet & Dedicated Virtual Account
+6. Ukart Grocery Wallet & Dedicated Virtual Accounts
 The Ukart Grocery Wallet is a closed-loop prepayment balance maintained strictly for purchasing groceries, meal kits, packages and Stock-Up Plans on Ukart. It is not a bank deposit, savings account or investment product and does not earn interest.
 When you request a personal virtual bank account number, Ukart works with Paystack and licensed Nigerian settlement banks (such as Wema Bank) to assign a dedicated account number linked to your Ukart profile. Bank transfers sent to your assigned virtual account are automatically credited to your Ukart Grocery Wallet upon confirmation from Paystack.
 Wallet balances may be applied toward full or partial payment at checkout and are generally non-withdrawable as cash except where required under our refund policy.
