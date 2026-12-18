@@ -36,24 +36,26 @@ export default function Offers() {
 
   return (
     <PullToRefresh onRefresh={loadOffers}>
-    <div className="uk-page">
-      <div className="flex items-center gap-2 mb-1">
-        <span className="w-8 h-8 rounded-full bg-retail/10 flex items-center justify-center">
-          <Tag className="w-4 h-4 text-retail" />
-        </span>
-        <h1 className="uk-title">Weekly Offers</h1>
-      </div>
-      <p className="uk-sub mb-4">Limited time deals on your favourites</p>
-      {products.length === 0 ? (
-        <p className="text-muted-foreground text-center py-12">No active offers right now</p>
-      ) : (
-        <div className="grid grid-cols-3 gap-2">
-          {products.map((p) => (
-            <ProductCard key={p.id} product={p} />
-          ))}
+      <div className="uk-page">
+        <div className="flex items-center gap-2 mb-1">
+          <span className="w-8 h-8 rounded-full bg-retail/10 flex items-center justify-center">
+            <Tag className="w-4 h-4 text-retail" />
+          </span>
+          <h1 className="uk-title">Weekly Offers</h1>
         </div>
-      )}
-    </div>
+        <p className="uk-sub mb-4">Limited time deals on your favourites</p>
+        {products.length === 0 ? (
+          <p className="text-muted-foreground text-center py-12">No active offers right now</p>
+        ) : (
+          <div className="columns-2 gap-3">
+            {products.map((p) => (
+              <div key={p.id} className="break-inside-avoid mb-3">
+                <ProductCard product={p} />
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
     </PullToRefresh>
   );
 }
