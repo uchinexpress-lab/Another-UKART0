@@ -1,6 +1,16 @@
 import React, { useEffect, useState, useMemo } from 'react';
-import { Star, ShieldCheck, ThumbsUp, X, ChevronLeft, ChevronRight, Camera } from 'lucide-react';
+import {
+  Star,
+  ShieldCheck,
+  ThumbsUp,
+  Share2,
+  X,
+  ChevronLeft,
+  ChevronRight,
+  Camera,
+} from 'lucide-react';
 import { base44 } from '@/api/base44Client';
+import { toast } from '@/components/ui/use-toast';
 
 function formatReviewDate(iso) {
   if (!iso) return '';
@@ -109,6 +119,29 @@ export default function PackageReviewsSection({ packageType, packageId, packageN
         .eq('id', review.id);
     } catch {
       // optimistic UI already updated
+    }
+  };
+
+  const handleShareReview = async (review) => {
+    const shareUrl = `${window.location.origin}/package/${packageId}`;
+    const itemTitle = review.package_name || packageName || 'Ukart Foodstuff';
+    const shareText = review.comment
+      ? `${itemTitle} (${review.rating}★ by ${review.reviewer_name || 'Buyer'}): "${review.comment}"`
+      : `Check out this ${review.rating}★ review for ${itemTitle} on Ukart!`;
+
+    try {
+      if (navigator.share) {
+        await navigator.share({
+          title: itemTitle,
+          text: shareText,
+          url: shareUrl,
+        });
+      } else if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(`${shareText} ${shareUrl}`);
+        toast({ title: 'Review link copied to clipboard!' });
+      }
+    } catch {
+      // user cancelled share sheet
     }
   };
 
@@ -266,7 +299,7 @@ export default function PackageReviewsSection({ packageType, packageId, packageN
                     ))}
                   </div>
 
-                  {/* Foodstuff Received Label */}
+                  {/* Foodstuff / Meal Kit Received Label */}
                   <p className="text-[11px] text-gray-500">
                     {receivedLabel}{' '}
                     <span className="font-semibold text-gray-700">
@@ -296,7 +329,7 @@ export default function PackageReviewsSection({ packageType, packageId, packageN
                     </div>
                   )}
 
-                  {/* Helpful Action */}
+                  {/* Helpful & Share Actions */}
                   <div className="pt-1 flex items-center gap-4 text-[11px] text-gray-500">
                     <button
                       type="button"
@@ -307,6 +340,15 @@ export default function PackageReviewsSection({ packageType, packageId, packageN
                     >
                       <ThumbsUp className="w-3 h-3" />
                       Helpful ({Number(review.helpful_count || 0)})
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => handleShareReview(review)}
+                      className="flex items-center gap-1 font-medium hover:text-gray-800 transition-colors"
+                    >
+                      <Share2 className="w-3 h-3" />
+                      Share
                     </button>
                   </div>
                 </div>
