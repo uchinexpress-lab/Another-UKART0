@@ -16,16 +16,18 @@ export default function WeeklyDeals({ products }) {
         </div>
         <Link
           to="/offers"
-          className="flex items-center gap-0.5 text-xs font-semibold text-[#2E7D32] active:scale-95 transition-transform">
-          
+          className="flex items-center gap-0.5 text-xs font-semibold text-[#2E7D32] active:scale-95 transition-transform"
+        >
           See All <ChevronRight className="w-3.5 h-3.5" />
         </Link>
       </div>
-      <div className="grid grid-cols-3 gap-2">
-        {deals.map((p) =>
-        <ProductCard key={p.id} product={p} respectComingSoon={false} animated={false} />
-        )}
+      <div className="columns-2 gap-3">
+        {deals.map((p) => (
+          <div key={p.id} className="break-inside-avoid mb-3">
+            <ProductCard product={p} respectComingSoon={false} animated={false} />
+          </div>
+        ))}
       </div>
-    </section>);
-
+    </section>
+  );
 }
