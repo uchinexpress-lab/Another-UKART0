@@ -89,6 +89,7 @@ const SettingsPage = lazy(() => import('@/pages/Settings'));
 const Account = lazy(() => import('@/pages/Account'));
 const LiveOrderTracking = lazy(() => import('@/pages/LiveOrderTracking'));
 const AdminSetup = lazy(() => import('@/pages/staff/AdminSetup'));
+
 const AuthenticatedApp = () => {
   const { isLoadingAuth, isLoadingPublicSettings, authError, user } = useAuth();
   const location = useLocation();
@@ -275,6 +276,7 @@ const AuthenticatedApp = () => {
                 </Route>
                 <Route path="*" element={<PageNotFound />} />
               </Routes>
+              <RateOrderPrompt />
             </Suspense>
           </LocationProvider>
         </MealKitProvider>
