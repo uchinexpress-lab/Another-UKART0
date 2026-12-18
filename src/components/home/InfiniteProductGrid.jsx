@@ -59,10 +59,17 @@ export default function InfiniteProductGrid({ products }) {
   return (
     <div className="px-4 pt-2">
       <h2 className="text-lg font-bold text-gray-900 mb-2">More to Explore</h2>
-      <div className="grid grid-cols-3 gap-2">
+      <div className="columns-2 gap-3">
         {visible.map((p, idx) => (
-          <ProductCard key={`${p.id}-${idx}`} product={p} animated={false}
-            showOriginalPrice={false} showDiscount={false} respectComingSoon={false} />
+          <div key={`${p.id}-${idx}`} className="break-inside-avoid mb-3">
+            <ProductCard
+              product={p}
+              animated={false}
+              showOriginalPrice={false}
+              showDiscount={false}
+              respectComingSoon={false}
+            />
+          </div>
         ))}
       </div>
       <div ref={sentinelRef} className="h-8 flex items-center justify-center py-2">
