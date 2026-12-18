@@ -93,7 +93,7 @@ export default function Shop() {
           No products in this category yet
         </div>
       ) : (
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-2 gap-3">
           {products.map((p) => (
             <ProductCard key={p.id} product={p} />
           ))}
