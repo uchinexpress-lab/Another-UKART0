@@ -11,7 +11,7 @@ import AddonsEditor from '@/components/admin/AddonsEditor';
 import SheetSelect from '@/components/SheetSelect';
 
 const PRODUCT_TYPES = [
-  { value: 'grocery', label: 'Grocery Product' },
+  { value: 'grocery', label: 'Foodstuff Product' },
   { value: 'meal_kit', label: 'Meal Kit' },
   { value: 'package', label: 'Package' },
 ];
