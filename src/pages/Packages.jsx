@@ -6,12 +6,6 @@ import PackageCard from '@/components/package/PackageCard';
 import MealKitCard from '@/components/package/MealKitCard';
 import PullToRefresh from '@/components/home/PullToRefresh';
 
-function normalizeFoodstuffLabel(value, fallback) {
-  const raw = String(value || '').trim();
-  if (!raw) return fallback;
-  return raw.replace(/\bgrocery\b/gi, 'Foodstuff');
-}
-
 export default function Packages() {
   const location = useLocation();
   const { getField } = usePageContent('packages');
@@ -19,13 +13,14 @@ export default function Packages() {
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState('essentials');
 
-  const title = normalizeFoodstuffLabel(
-    getField('title', 'Foodstuff Packages'),
-    'Foodstuff Packages'
-  );
-  const subtitle = normalizeFoodstuffLabel(
-    getField('subtitle', 'Save more with our curated foodstuff bundles'),
-    'Save more with our curated foodstuff bundles'
+  const rawTitle = getField('title', 'Packages');
+  const title =
+    !rawTitle || /foodstuff packages|grocery packages/i.test(rawTitle)
+      ? 'Packages'
+      : rawTitle;
+  const subtitle = getField(
+    'subtitle',
+    'Save more with our curated bundles — everything you need in one box'
   );
 
   const loadPackages = async () => {
