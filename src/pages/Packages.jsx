@@ -13,7 +13,7 @@ export default function Packages() {
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState('essentials');
 
-  const title = getField('title', 'Grocery Packages');
+  const title = getField('title', 'Foodstuff Packages');
   const subtitle = getField('subtitle', 'Save more with our curated bundles');
 
   const loadPackages = async () => {
