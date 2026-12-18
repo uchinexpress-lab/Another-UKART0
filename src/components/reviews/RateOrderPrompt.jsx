@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Star, Camera, X, Loader2, CheckCircle2 } from 'lucide-react';
+import { Star, Camera, X, Loader2, CheckCircle2, Share2 } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 import { toast } from '@/components/ui/use-toast';
 
@@ -10,7 +10,7 @@ function maskName(fullName, email) {
 }
 
 export default function RateOrderPrompt() {
-  const [pending, setPending] = useState(null); // { orderId, packageType, packageId, packageName, variantLabel, image }
+  const [pending, setPending] = useState(null);
   const [rating, setRating] = useState(5);
   const [comment, setComment] = useState('');
   const [files, setFiles] = useState([]);
@@ -24,7 +24,6 @@ export default function RateOrderPrompt() {
         const me = await base44.auth.me().catch(() => null);
         if (!me?.id) return;
 
-        // Fetch user's delivered orders
         const { data: orders } = await base44.auth._supabase
           .from('orders')
           .select('id, items, status, created_date')
@@ -35,7 +34,6 @@ export default function RateOrderPrompt() {
 
         if (!orders || orders.length === 0) return;
 
-        // Fetch already reviewed order+package combos for this user
         const { data: existing } = await base44.auth._supabase
           .from('package_reviews')
           .select('order_id, package_id')
@@ -68,7 +66,7 @@ export default function RateOrderPrompt() {
                 reviewerName: maskName(me.full_name, me.email),
                 packageType: isMealKit ? 'meal_kit' : 'foodstuff_package',
                 packageId: String(pkgId),
-                packageName: item.name || 'Ukart Package',
+                packageName: item.name || 'Ukart Foodstuff',
                 variantLabel: item.variant_label || item.size_label || item.unit || '',
                 image: item.image || '',
               });
@@ -100,6 +98,28 @@ export default function RateOrderPrompt() {
     const selected = Array.from(e.target.files || []).slice(0, 4);
     setFiles(selected);
     setPreviews(selected.map((f) => URL.createObjectURL(f)));
+  };
+
+  const handleShare = async () => {
+    const shareUrl = `${window.location.origin}/package/${pending.packageId}`;
+    const shareText = comment.trim()
+      ? `${pending.packageName} (${rating}★): "${comment.trim()}"`
+      : `Just received ${pending.packageName} on Ukart (${rating}★)!`;
+
+    try {
+      if (navigator.share) {
+        await navigator.share({
+          title: pending.packageName,
+          text: shareText,
+          url: shareUrl,
+        });
+      } else if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(`${shareText} ${shareUrl}`);
+        toast({ title: 'Link copied to clipboard!' });
+      }
+    } catch {
+      // user cancelled share sheet
+    }
   };
 
   const handleSubmit = async (e) => {
@@ -154,6 +174,9 @@ export default function RateOrderPrompt() {
     }
   };
 
+  const receivedPromptLabel =
+    pending.packageType === 'meal_kit' ? 'Meal kit received:' : 'Foodstuff received:';
+
   return (
     <div className="fixed inset-0 z-[90] bg-black/50 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-0 sm:p-4">
       <form
@@ -166,7 +189,7 @@ export default function RateOrderPrompt() {
               <CheckCircle2 className="w-3.5 h-3.5" /> Order Delivered
             </span>
             <h3 className="text-base font-extrabold text-gray-900 mt-0.5">
-              Rate your package
+              Rate your foodstuff
             </h3>
           </div>
           <button
@@ -178,7 +201,7 @@ export default function RateOrderPrompt() {
           </button>
         </div>
 
-        {/* Package Summary */}
+        {/* Foodstuff Summary */}
         <div className="flex items-center gap-3 p-2.5 rounded-2xl bg-[#F4F7F5]">
           {pending.image && (
             <img
@@ -191,7 +214,7 @@ export default function RateOrderPrompt() {
             <p className="text-xs font-bold text-gray-900 truncate">{pending.packageName}</p>
             {pending.variantLabel && (
               <p className="text-[11px] text-gray-500 truncate">
-                Package received: {pending.variantLabel}
+                {receivedPromptLabel} {pending.variantLabel}
               </p>
             )}
           </div>
@@ -224,8 +247,8 @@ export default function RateOrderPrompt() {
           className="w-full rounded-2xl bg-[#F4F7F5] border-0 p-3 text-xs font-medium text-gray-900 placeholder:text-gray-400 focus:ring-2 focus:ring-[#1B7A43] focus:outline-none resize-none"
         />
 
-        {/* Photo Upload */}
-        <div className="space-y-2">
+        {/* Photo Upload & Share Row */}
+        <div className="flex items-center justify-between gap-2">
           <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#EBF6EF] text-[#1B7A43] text-[11px] font-bold cursor-pointer">
             <Camera className="w-3.5 h-3.5" /> Add Photos (up to 4)
             <input
@@ -236,19 +259,28 @@ export default function RateOrderPrompt() {
               className="hidden"
             />
           </label>
-          {previews.length > 0 && (
-            <div className="flex gap-2 overflow-x-auto">
-              {previews.map((src, i) => (
-                <img
-                  key={i}
-                  src={src}
-                  alt="Preview"
-                  className="w-14 h-14 rounded-xl object-cover border border-gray-200"
-                />
-              ))}
-            </div>
-          )}
+
+          <button
+            type="button"
+            onClick={handleShare}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#F4F7F5] hover:bg-gray-200/80 text-gray-700 text-[11px] font-bold transition-colors"
+          >
+            <Share2 className="w-3.5 h-3.5 text-[#1B7A43]" /> Share
+          </button>
         </div>
+
+        {previews.length > 0 && (
+          <div className="flex gap-2 overflow-x-auto">
+            {previews.map((src, i) => (
+              <img
+                key={i}
+                src={src}
+                alt="Preview"
+                className="w-14 h-14 rounded-xl object-cover border border-gray-200"
+              />
+            ))}
+          </div>
+        )}
 
         <button
           type="submit"
