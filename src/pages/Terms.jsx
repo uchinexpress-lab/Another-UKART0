@@ -6,7 +6,7 @@ const TERMS = `1. Introduction
 These Terms & Conditions govern your access to and use of the Ukart website, mobile app and services. Ukart is a grocery and food-commerce platform operated by UKART Fresh Ventures in Lagos, Nigeria. By accessing the platform, funding a Grocery Wallet, starting a Pay Small-Small plan or placing an order, you agree to these terms.
 
 2. Our Services
-Ukart provides access to fresh groceries, food essentials, meal kits, live animals and curated grocery packages, as well as installment prepayment plans ("Pay Small-Small Stock-Up Plans") and a closed-loop Ukart Grocery Wallet. Orders may involve sourcing products from independent market vendors and suppliers. All products are subject to availability.
+Ukart provides access to fresh groceries, food essentials, meal kits, live animals and curated foodstuff packages, as well as installment prepayment plans ("Pay Small-Small Stock-Up Plans") and a closed-loop Ukart Grocery Wallet. Orders may involve sourcing products from independent market vendors and suppliers. All products are subject to availability.
 
 3. Delivery Locations and Times
 Ukart currently serves Lagos State, Nigeria, with two delivery zones:
