@@ -1,8 +1,9 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useParams } from 'react-router-dom';
 import { base44 } from '@/api/base44Client';
 import ProductCard from '@/components/product/ProductCard';
 import { getBroadCategory } from '@/lib/broadCategories';
+import { rankDailyWithPopularity, fetchPaidOrderCounts } from '@/lib/Merchandising';
 
 const slugify = (val) =>
   String(val || '')
@@ -15,15 +16,22 @@ export default function Shop() {
   const { slug } = useParams();
   const [resolvedCategory, setResolvedCategory] = useState(null);
   const [products, setProducts] = useState([]);
+  const [paidOrderCounts, setPaidOrderCounts] = useState({});
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     let mounted = true;
     setLoading(true);
 
-    Promise.all([base44.entities.Category.list(), base44.entities.Product.list()])
-      .then(([cats, prods]) => {
+    Promise.all([
+      base44.entities.Category.list(),
+      base44.entities.Product.list(),
+      fetchPaidOrderCounts(base44.entities.Order),
+    ])
+      .then(([cats, prods, orderCounts]) => {
         if (!mounted) return;
+        setPaidOrderCounts(orderCounts);
+
         const target = slugify(slug);
         const broad = getBroadCategory(slug);
 
@@ -66,6 +74,16 @@ export default function Shop() {
     };
   }, [slug]);
 
+  const rankedProducts = useMemo(
+    () =>
+      rankDailyWithPopularity(products, {
+        scope: `category:${slugify(slug)}`,
+        orderCountMap: paidOrderCounts,
+        popularityWeight: 0.25,
+      }),
+    [products, slug, paidOrderCounts]
+  );
+
   if (loading) {
     return (
       <div className="min-h-screen bg-[#F7F8FA] flex justify-center items-center p-8">
@@ -88,13 +106,13 @@ export default function Shop() {
         {resolvedCategory.name}
       </h1>
 
-      {products.length === 0 ? (
+      {rankedProducts.length === 0 ? (
         <div className="bg-white rounded-2xl p-8 text-center text-xs text-gray-400 shadow-[0_3px_14px_rgba(15,61,36,0.03)]">
           No products in this category yet
         </div>
       ) : (
         <div className="grid grid-cols-2 gap-3">
-          {products.map((p) => (
+          {rankedProducts.map((p) => (
             <ProductCard key={p.id} product={p} />
           ))}
         </div>
