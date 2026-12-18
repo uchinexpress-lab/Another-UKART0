@@ -5,7 +5,7 @@ import { Shield } from 'lucide-react';
 const PRIVACY_POLICY = `Effective Date: 16 December 2026
 
 1. Introduction
-UKART Fresh Ventures ("Ukart", "we", "our" or "us") operates Ukart, an online shopping platform for fresh groceries, food essentials, meal kits, live animals, curated grocery packages, Pay Small-Small Stock-Up Plans and the Ukart Grocery Wallet across Lagos State, Nigeria.
+UKART Fresh Ventures ("Ukart", "we", "our" or "us") operates Ukart, an online shopping platform for fresh groceries, food essentials, meal kits, live animals, curated foodstuff packages, Pay Small-Small Stock-Up Plans and the Ukart Grocery Wallet across Lagos State, Nigeria.
 We respect your privacy and are committed to handling your personal information responsibly under the Nigeria Data Protection Act 2023 (NDPA). This Privacy Policy explains what information we collect, how we use it, when we share it and the rights available to you when you use our website, application and services.
 By using Ukart, you acknowledge this Privacy Policy.
 
