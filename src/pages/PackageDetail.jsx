@@ -41,7 +41,7 @@ export default function PackageDetail() {
   const [showAllItems, setShowAllItems] = useState(true);
 
   const [showPlanModal, setShowPlanModal] = useState(false);
-  const [durationMonths, setDurationMonths] = useState(1);
+  const [durationDays, setDurationDays] = useState(30);
   const [frequency, setFrequency] = useState('daily');
   const [zone, setZone] = useState('island');
   const [firstDeposit, setFirstDeposit] = useState(500);
@@ -77,8 +77,8 @@ export default function PackageDetail() {
   const deliveryFee = getStockUpDeliveryFee(totalPrice);
   const totalTarget = totalPrice + deliveryFee;
 
-  const requestedDays = durationMonths === 2 ? 60 : 30;
-  const maxAllowedDays = totalTarget > 0 ? Math.max(1, Math.floor(totalTarget / 500)) : 30;
+  const requestedDays = durationDays;
+  const maxAllowedDays = totalTarget > 0 ? Math.max(1, Math.floor(totalTarget / 500)) : requestedDays;
   const effectiveDays = Math.min(requestedDays, maxAllowedDays);
   const wasTimeReduced = effectiveDays < requestedDays;
 
@@ -86,17 +86,9 @@ export default function PackageDetail() {
   const remainingAfterFirst = Math.max(0, totalTarget - safeFirstDeposit);
   const remainingDays = Math.max(1, effectiveDays - 1);
   const remainingWeeks = Math.max(1, Math.ceil(remainingDays / 7));
-  const remainingBiWeeks = Math.max(1, Math.ceil(remainingDays / 14));
 
-  const splitCount =
-    frequency === 'biweekly'
-      ? remainingBiWeeks
-      : frequency === 'weekly'
-      ? remainingWeeks
-      : remainingDays;
-
-  const splitUnitLabel =
-    frequency === 'biweekly' ? '2 wks' : frequency === 'weekly' ? 'week' : 'day';
+  const splitCount = frequency === 'weekly' ? remainingWeeks : remainingDays;
+  const splitUnitLabel = frequency === 'weekly' ? 'week' : 'day';
 
   const splitAmount =
     remainingAfterFirst === 0
@@ -380,7 +372,7 @@ export default function PackageDetail() {
           )}
         </div>
 
-        {/* Inflation-Protected Bundle Banner (moved directly under buttons) */}
+        {/* Inflation-Protected Bundle Banner */}
         {!isLivestock && (
           <div className="mt-2.5 bg-[#F4F9F6] border border-[#DCEEE2] rounded-2xl p-2.5 flex items-center gap-2.5">
             <span className="w-7 h-7 rounded-full bg-[#EBF6EF] text-[#1B7A43] flex items-center justify-center shrink-0">
@@ -513,17 +505,18 @@ export default function PackageDetail() {
               <label className="block text-[10px] font-bold uppercase tracking-wider text-gray-400 mb-1.5">
                 1. Plan Duration (Max 2 Months • Min ₦500/day)
               </label>
-              <div className="grid grid-cols-2 gap-1.5 bg-[#F4F7F5] p-1 rounded-2xl">
+              <div className="grid grid-cols-3 gap-1.5 bg-[#F4F7F5] p-1 rounded-2xl">
                 {[
-                  { months: 1, label: '1 Month (30 Days)' },
-                  { months: 2, label: '2 Months (60 Days)' },
+                  { days: 14, label: '2 Weeks (14d)' },
+                  { days: 30, label: '1 Month (30d)' },
+                  { days: 60, label: '2 Months (60d)' },
                 ].map((opt) => (
                   <button
                     type="button"
-                    key={opt.months}
-                    onClick={() => setDurationMonths(opt.months)}
-                    className={`py-2 rounded-xl text-xs font-bold transition-all ${
-                      durationMonths === opt.months
+                    key={opt.days}
+                    onClick={() => setDurationDays(opt.days)}
+                    className={`py-2 rounded-xl text-[11px] font-bold transition-all ${
+                      durationDays === opt.days
                         ? 'bg-[#1B7A43] text-white shadow-xs'
                         : 'text-gray-600 hover:text-gray-900'
                     }`}
@@ -545,17 +538,16 @@ export default function PackageDetail() {
               <label className="block text-[10px] font-bold uppercase tracking-wider text-gray-400 mb-1.5">
                 2. Remaining Balance Split
               </label>
-              <div className="grid grid-cols-3 gap-1.5 bg-[#F4F7F5] p-1 rounded-2xl">
+              <div className="grid grid-cols-2 gap-1.5 bg-[#F4F7F5] p-1 rounded-2xl">
                 {[
-                  { key: 'daily', label: `Daily (${remainingDays})` },
-                  { key: 'weekly', label: `Weekly (${remainingWeeks})` },
-                  { key: 'biweekly', label: `2 Wks (${remainingBiWeeks})` },
+                  { key: 'daily', label: `Daily (${remainingDays} days)` },
+                  { key: 'weekly', label: `Weekly (${remainingWeeks} wks)` },
                 ].map((opt) => (
                   <button
                     type="button"
                     key={opt.key}
                     onClick={() => setFrequency(opt.key)}
-                    className={`py-2 rounded-xl text-[11px] font-bold transition-all ${
+                    className={`py-2 rounded-xl text-xs font-bold transition-all ${
                       frequency === opt.key
                         ? 'bg-[#1B7A43] text-white shadow-xs'
                         : 'text-gray-600 hover:text-gray-900'
