@@ -90,3 +90,33 @@ export function rankDailyWithPopularity(
     .sort((a, b) => b.score - a.score)
     .map((entry) => entry.item);
 }
+export async function fetchPaidOrderCounts(orderEntity) {
+  const counts = {};
+  if (!orderEntity) return counts;
+
+  try {
+    const orders = typeof orderEntity.filter === 'function'
+      ? await orderEntity.filter({ payment_status: 'paid' })
+      : await orderEntity.list();
+
+    if (!Array.isArray(orders)) return counts;
+
+    for (const order of orders) {
+      if (order?.payment_status && String(order.payment_status).toLowerCase() !== 'paid') {
+        continue;
+      }
+      const items = Array.isArray(order.items) ? order.items : [];
+      for (const row of items) {
+        const itemId = row?.product_id || row?.id;
+        const qty = Number(row?.quantity ?? row?.qty ?? 1) || 1;
+        if (itemId) {
+          counts[itemId] = (counts[itemId] || 0) + qty;
+        }
+      }
+    }
+  } catch (err) {
+    console.error('Failed to load paid order counts:', err);
+  }
+
+  return counts;
+}
