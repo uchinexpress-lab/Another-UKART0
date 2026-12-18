@@ -21,6 +21,7 @@ import { AnimatePresence } from 'framer-motion';
 import { ThemeProvider } from 'next-themes';
 import RiderApp from '@/RiderApp';
 import StaffApp from '@/StaffApp';
+import RateOrderPrompt from '@/components/reviews/RateOrderPrompt';
 
 function lazy(componentImport) {
   return React.lazy(async () => {
