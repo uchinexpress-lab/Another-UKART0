@@ -399,6 +399,17 @@ export default function Checkout() {
           );
         }
 
+        // Send the same order confirmation email used for Paystack orders
+        // (replace 'send-order-email' with your exact function name if different)
+        try {
+          await base44.functions.invoke('send-order-email', {
+            orderId: walletOrderRes.orderId,
+            orderNumber: walletOrderRes.orderNumber || orderNumber,
+          });
+        } catch (emailErr) {
+          console.error('Wallet order email failed:', emailErr);
+        }
+
         clearCart();
         toast({ title: 'Order placed using your Ukart Grocery Wallet!' });
         navigate(`/orders/${walletOrderRes.orderId}/payment-success`);
