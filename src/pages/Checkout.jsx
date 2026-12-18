@@ -399,15 +399,12 @@ export default function Checkout() {
           );
         }
 
-        // Send the same order confirmation email used for Paystack orders
-        // (replace 'send-order-email' with your exact function name if different)
         try {
-          await base44.functions.invoke('send-order-email', {
-            orderId: walletOrderRes.orderId,
-            orderNumber: walletOrderRes.orderNumber || orderNumber,
+          await base44.auth._supabase.functions.invoke('orderNotifications', {
+            body: { type: 'created', orderId: walletOrderRes.orderId },
           });
-        } catch (emailErr) {
-          console.error('Wallet order email failed:', emailErr);
+        } catch (notifyErr) {
+          console.error('Wallet order notification failed:', notifyErr);
         }
 
         clearCart();
