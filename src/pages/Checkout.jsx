@@ -110,6 +110,7 @@ export default function Checkout() {
   const { items, total, clearCart } = useCart();
   const navigate = useNavigate();
   const { location: selectedLocation } = useLocation();
+
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [altPhone, setAltPhone] = useState('');
@@ -118,6 +119,7 @@ export default function Checkout() {
   const [landmark, setLandmark] = useState('');
   const [zone, setZone] = useState(selectedLocation?.zone || 'island');
   const [placing, setPlacing] = useState(false);
+
   const [referralDiscount, setReferralDiscount] = useState(0);
   const [rewardRef, setRewardRef] = useState(null);
   const [savedAddresses, setSavedAddresses] = useState([]);
@@ -127,6 +129,7 @@ export default function Checkout() {
   const [promoSettings, setPromoSettings] = useState(null);
   const [isFirstOrder, setIsFirstOrder] = useState(false);
   const [deliverySettings, setDeliverySettings] = useState(null);
+
   const [walletBalance, setWalletBalance] = useState(0);
   const [useWallet, setUseWallet] = useState(false);
 
@@ -146,6 +149,7 @@ export default function Checkout() {
       try {
         const me = await base44.auth.me();
         if (!me?.id) return;
+
         const asReferred = await base44.entities.Referral.filter({
           referred_user_id: me.id,
           status: 'first_order_placed',
@@ -156,6 +160,7 @@ export default function Checkout() {
           setRewardRef({ id: asReferred[0].id, type: 'referred' });
           return;
         }
+
         const asReferrer = await base44.entities.Referral.filter({
           referrer_id: me.id,
           status: 'first_order_placed',
@@ -187,7 +192,9 @@ export default function Checkout() {
       try {
         const me = await base44.auth.me();
         if (!me?.id) return;
+
         setWalletBalance(Number(me?.wallet_balance || 0));
+
         if (me.email) {
           const paidRes = await base44.entities.Order.filter({
             customer_email: me.email,
@@ -198,6 +205,7 @@ export default function Checkout() {
         } else {
           setIsFirstOrder(true);
         }
+
         const profileAddrs = Array.isArray(me?.saved_addresses) ? me.saved_addresses : [];
         setSavedAddresses(
           profileAddrs.map((a) => ({
@@ -215,6 +223,7 @@ export default function Checkout() {
       } catch {}
     })();
   }, []);
+
   const firstOrderEligible = isFirstOrder && promoSettings?.first_order_enabled !== false;
   const firstOrderDiscount = firstOrderEligible ? promoSettings?.first_order_discount || 500 : 0;
   const voucherDiscount = voucher
@@ -226,6 +235,7 @@ export default function Checkout() {
 
   const livestockItems = items.filter((i) => i.is_livestock);
   const regularItems = items.filter((i) => !i.is_livestock);
+
   const regularSubtotal = regularItems.reduce(
     (sum, i) => sum + Number(i.price || 0) * (i.quantity || 1),
     0
@@ -265,8 +275,10 @@ export default function Checkout() {
   const deliveryFee = baseRegularDelivery + livestockDeliveryFee;
   const deliveryBase = regularDeliveryBase + livestockDeliveryFee;
   const deliveryDiscount = regularDeliveryBase - baseRegularDelivery;
+
   const serviceFee = getServiceFee(total);
   const grandTotal = total - appliedDiscount + deliveryFee + serviceFee;
+
   const walletApplied = useWallet ? Math.min(walletBalance, grandTotal) : 0;
   const payableTotal = Math.max(0, grandTotal - walletApplied);
   const meetsMinimumOrder = total >= MINIMUM_ORDER;
@@ -315,12 +327,14 @@ export default function Checkout() {
       return;
     }
     if (!canPlace) return;
+
     setPlacing(true);
     try {
       const me = await base44.auth.me();
       if (!me?.id) {
         throw new Error('Please sign in to place an order.');
       }
+
       const rawEmail = String(me.email || '').trim();
       const cleanPhone = String(phone || '').replace(/\D/g, '') || 'customer';
       const validCustomerEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawEmail)
@@ -350,29 +364,33 @@ export default function Checkout() {
         };
       });
 
-      if (walletApplied > 0) {
+      // 1. Wallet-only checkout (no Paystack needed)
+      if (payableTotal <= 0 && walletApplied > 0) {
+        const orderNumber = 'UK-' + Math.random().toString(36).substring(2, 8).toUpperCase();
+
         const { data: spendRes, error: spendErr } = await base44.auth._supabase.rpc(
           'spend_wallet_for_order',
           {
             p_user_id: me.id,
             p_amount: walletApplied,
-            p_description: 'Grocery order checkout payment',
+            p_description: `Grocery order ${orderNumber}`,
+            p_reference: orderNumber,
           }
         );
+
         if (spendErr || !spendRes?.ok) {
           throw new Error(spendRes?.error || spendErr?.message || 'Could not apply Grocery Wallet');
         }
-      }
 
-      if (payableTotal <= 0) {
-        const orderNumber = 'UK-' + Math.random().toString(36).substring(2, 8).toUpperCase();
         const createdOrder = await base44.entities.Order.create({
           order_number: orderNumber,
+          user_id: me.id,
           items: orderItems,
           subtotal: total,
           delivery_fee: deliveryFee,
           service_fee: serviceFee,
           discount: appliedDiscount,
+          wallet_applied: walletApplied,
           voucher_code: voucher ? voucher.code : null,
           total: grandTotal,
           customer_name: name,
@@ -388,21 +406,27 @@ export default function Checkout() {
           payment_status: 'Paid',
           created_date: new Date().toISOString(),
         });
+
         clearCart();
         toast({ title: 'Order placed using your Ukart Grocery Wallet!' });
         navigate(`/orders/${createdOrder.id}/payment-success`);
         return;
       }
 
+      // 2. Paystack checkout (full Paystack OR partial wallet + Paystack)
+      // Wallet is NOT deducted until Paystack payment is verified in finalize_paystack_payment,
+      // so closing or cancelling the Paystack popup never leaves wallet funds stuck.
       const checkoutData = {
         items: orderItems,
         subtotal: total,
         delivery_fee: deliveryFee,
         service_fee: serviceFee,
-        discount: appliedDiscount + walletApplied,
+        discount: appliedDiscount,
+        wallet_applied: walletApplied,
         voucher_code: voucher ? voucher.code : null,
         voucher_id: voucher ? voucher.id : null,
         total: payableTotal,
+        order_total: grandTotal,
         customer_name: name,
         customer_email: validCustomerEmail,
         customer_phone: phone,
@@ -424,9 +448,11 @@ export default function Checkout() {
         checkoutData,
         callbackUrl,
       });
+
       if (!res?.ok || !res?.access_code) {
         throw new Error(res?.error || 'Could not start Paystack payment');
       }
+
       try {
         await loadPaystackScript();
       } catch {
@@ -440,7 +466,6 @@ export default function Checkout() {
           key: PAYSTACK_PUBLIC_KEY,
           email: validCustomerEmail,
           amount: Math.round(payableTotal * 100),
-          ref: res.reference,
           access_code: res.access_code,
           onClose: () => {
             setPlacing(false);
@@ -468,6 +493,7 @@ export default function Checkout() {
       alert(msg);
     }
   };
+
   if (items.length === 0) {
     return (
       <div className="min-h-screen bg-[#F7F8FA] flex flex-col items-center justify-center p-8 text-center">
@@ -519,7 +545,6 @@ export default function Checkout() {
             ₦{grandTotal.toLocaleString()}
           </span>
         </div>
-
         {firstOrderDiscount > 0 && (
           <div className="flex items-center gap-1.5 text-[11px] text-[#1E7E34] font-semibold mb-1.5">
             <Tag className="w-3 h-3" /> First order −₦{firstOrderDiscount.toLocaleString()} applied
@@ -537,7 +562,6 @@ export default function Checkout() {
             {voucherDiscount.toLocaleString()} applied
           </div>
         )}
-
         <div className="flex gap-1.5 overflow-x-auto scrollbar-hide pt-0.5">
           {items.map((i) => (
             <img
@@ -694,7 +718,6 @@ export default function Checkout() {
         <p className="text-[10px] font-bold uppercase tracking-wider text-gray-400 px-1">
           2. Payment
         </p>
-
         <div className="bg-white rounded-2xl p-3.5 shadow-[0_3px_14px_rgba(15,61,36,0.03)] space-y-2.5">
           {walletBalance > 0 && (
             <label className="flex items-center justify-between p-2.5 rounded-xl bg-[#EBF6EF] cursor-pointer">
@@ -789,10 +812,10 @@ export default function Checkout() {
           <p className="text-[11px] text-red-500 mt-1.5">{voucherError}</p>
         )}
       </div>
+
       {/* Order Summary */}
       <div className="bg-white rounded-2xl p-3.5 shadow-[0_3px_14px_rgba(15,61,36,0.03)] space-y-2">
         <p className="text-xs font-extrabold text-gray-900 mb-1">Order Summary</p>
-
         <div className="flex justify-between text-xs">
           <span className="text-gray-500">Subtotal</span>
           <span className="text-gray-900 font-semibold">₦{total.toLocaleString()}</span>
