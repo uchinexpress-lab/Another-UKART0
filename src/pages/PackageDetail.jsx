@@ -91,16 +91,16 @@ export default function PackageDetail() {
   const chosenVariant =
     selectedVariantIndex != null ? variants[selectedVariantIndex] : null;
 
-  // Up to 3 banner images configured in Admin (banner_images or images), with fallback to pkg.image
   const bannerImages = useMemo(() => {
     if (!pkg) return [];
-    const rawList = Array.isArray(pkg.banner_images) && pkg.banner_images.length > 0
-      ? pkg.banner_images
-      : Array.isArray(pkg.images) && pkg.images.length > 0
-      ? pkg.images
-      : pkg.image
-      ? [pkg.image]
-      : [];
+    const rawList =
+      Array.isArray(pkg.banner_images) && pkg.banner_images.length > 0
+        ? pkg.banner_images
+        : Array.isArray(pkg.images) && pkg.images.length > 0
+        ? pkg.images
+        : pkg.image
+        ? [pkg.image]
+        : [];
     const cleaned = rawList
       .map((item) => (typeof item === 'string' ? item : item?.url || ''))
       .filter(Boolean)
@@ -125,14 +125,38 @@ export default function PackageDetail() {
   const totalTarget = totalPrice + deliveryFee;
 
   const requestedDays = durationDays;
-  const maxAllowedDays = totalTarget > 0 ? Math.max(1, Math.floor(totalTarget / 500)) : requestedDays;
+  const maxAllowedDays =
+    totalTarget > 0 ? Math.max(1, Math.floor(totalTarget / 500)) : requestedDays;
   const effectiveDays = Math.min(requestedDays, maxAllowedDays);
   const wasTimeReduced = effectiveDays < requestedDays;
 
-  const safeFirstDeposit = Math.min(Math.max(500, Number(firstDeposit) || 500), totalTarget);
+  const totalDays = Math.max(1, effectiveDays);
+  const totalWeeks = Math.max(1, Math.ceil(totalDays / 7));
+
+  const suggestedFirstPayment = useMemo(() => {
+    if (totalTarget <= 0) return 500;
+    const rawSlice =
+      frequency === 'weekly'
+        ? Math.ceil(totalTarget / totalWeeks)
+        : Math.ceil(totalTarget / totalDays);
+    return Math.min(Math.max(500, rawSlice), totalTarget);
+  }, [totalTarget, frequency, totalWeeks, totalDays]);
+
+  useEffect(() => {
+    setDeliveryDate(addDaysISO(effectiveDays));
+  }, [effectiveDays]);
+
+  useEffect(() => {
+    setFirstDeposit(suggestedFirstPayment);
+  }, [suggestedFirstPayment]);
+
+  const safeFirstDeposit = Math.min(
+    Math.max(500, Number(firstDeposit) || 500),
+    totalTarget
+  );
   const remainingAfterFirst = Math.max(0, totalTarget - safeFirstDeposit);
-  const remainingDays = Math.max(1, effectiveDays - 1);
-  const remainingWeeks = Math.max(1, Math.ceil(remainingDays / 7));
+  const remainingDays = Math.max(1, totalDays - 1);
+  const remainingWeeks = Math.max(1, totalWeeks - 1);
 
   const splitCount = frequency === 'weekly' ? remainingWeeks : remainingDays;
   const splitUnitLabel = frequency === 'weekly' ? 'week' : 'day';
@@ -145,17 +169,6 @@ export default function PackageDetail() {
     remainingAfterFirst === 0
       ? 0
       : Math.max(500, Math.ceil(remainingAfterFirst / remainingDays));
-
-  useEffect(() => {
-    setDeliveryDate(addDaysISO(effectiveDays));
-  }, [effectiveDays]);
-
-  useEffect(() => {
-    if (totalTarget > 0 && effectiveDays > 0) {
-      const initialSuggested = Math.max(500, Math.ceil(totalTarget / effectiveDays));
-      setFirstDeposit(Math.min(initialSuggested, totalTarget));
-    }
-  }, [totalTarget, effectiveDays]);
 
   if (loading) {
     return (
@@ -220,20 +233,23 @@ export default function PackageDetail() {
       return;
     }
     if (!address.trim() || !phone.trim()) {
-      toast({ title: 'Please enter your delivery address and phone number', variant: 'destructive' });
+      toast({
+        title: 'Please enter your delivery address and phone number',
+        variant: 'destructive',
+      });
       return;
     }
-    if (Number(firstDeposit) < 500) {
+    if (safeFirstDeposit < 500) {
       toast({ title: 'Minimum deposit is ₦500', variant: 'destructive' });
       return;
     }
-    if (useWalletForFirst && walletBalance < Number(firstDeposit)) {
+    if (useWalletForFirst && walletBalance < safeFirstDeposit) {
       toast({ title: 'Insufficient Grocery Wallet balance', variant: 'destructive' });
       return;
     }
     setSubmitting(true);
     try {
-      const depositAmt = Math.min(Number(firstDeposit), totalTarget);
+      const depositAmt = safeFirstDeposit;
       const lockUntil = new Date();
       lockUntil.setDate(lockUntil.getDate() + effectiveDays);
       const graceUntil = new Date();
@@ -587,7 +603,8 @@ export default function PackageDetail() {
                   <PiggyBank className="w-3.5 h-3.5 shrink-0" /> Pay Small-Small
                 </span>
                 <span className="text-[10px] font-bold opacity-85">
-                  From ₦{dailyDebitForPlan.toLocaleString()}/day
+                  From ₦{suggestedFirstPayment.toLocaleString()}/
+                  {frequency === 'weekly' ? 'wk' : 'day'}
                 </span>
               </button>
 
@@ -689,12 +706,12 @@ export default function PackageDetail() {
 
             <div>
               <label className="block text-[10px] font-bold uppercase tracking-wider text-gray-400 mb-1.5">
-                2. Remaining Balance Split
+                2. Payment Schedule
               </label>
               <div className="grid grid-cols-2 gap-1.5 bg-[#F4F7F5] p-1 rounded-2xl">
                 {[
-                  { key: 'daily', label: `Daily (${remainingDays} days)` },
-                  { key: 'weekly', label: `Weekly (${remainingWeeks} wks)` },
+                  { key: 'daily', label: `Daily (${totalDays} days)` },
+                  { key: 'weekly', label: `Weekly (${totalWeeks} wks)` },
                 ].map((opt) => (
                   <button
                     type="button"
@@ -714,22 +731,31 @@ export default function PackageDetail() {
 
             <div className="rounded-2xl bg-[#EBF6EF] p-3.5 space-y-2">
               <div className="text-center">
+                <p className="text-[10.5px] font-bold uppercase tracking-wider text-[#1B7A43]">
+                  First Payment Today
+                </p>
+                <p className="text-xl font-black text-[#0F3D24] leading-tight mt-0.5">
+                  ₦{safeFirstDeposit.toLocaleString()}
+                </p>
                 {remainingAfterFirst > 0 ? (
-                  <p className="text-lg font-extrabold text-[#0F3D24] leading-tight">
-                    ₦{splitAmount.toLocaleString()}{' '}
-                    <span className="text-xs font-bold text-[#1B7A43]">
-                      / {splitUnitLabel} ({splitCount} left)
-                    </span>
+                  <p className="text-xs font-bold text-[#1B7A43] mt-0.5">
+                    Then ₦{splitAmount.toLocaleString()} / {splitUnitLabel} ({splitCount}{' '}
+                    {splitUnitLabel}
+                    {splitCount > 1 ? 's' : ''} left)
                   </p>
                 ) : (
-                  <p className="text-sm font-extrabold text-[#1B7A43]">Paid in full today!</p>
+                  <p className="text-xs font-extrabold text-[#1B7A43] mt-0.5">
+                    Paid in full today!
+                  </p>
                 )}
               </div>
 
               <div className="bg-white/80 rounded-xl p-2.5 space-y-1 text-[11px]">
                 <div className="flex justify-between text-gray-600">
                   <span>Bundle Price</span>
-                  <span className="font-semibold text-gray-900">₦{totalPrice.toLocaleString()}</span>
+                  <span className="font-semibold text-gray-900">
+                    ₦{totalPrice.toLocaleString()}
+                  </span>
                 </div>
                 <div className="flex justify-between text-gray-600">
                   <span>Stock-Up Delivery Fee</span>
@@ -742,7 +768,7 @@ export default function PackageDetail() {
                   <span>₦{totalTarget.toLocaleString()}</span>
                 </div>
                 <div className="flex justify-between text-[#1B7A43] font-bold">
-                  <span>Remaining after ₦{safeFirstDeposit.toLocaleString()} deposit</span>
+                  <span>Remaining after ₦{safeFirstDeposit.toLocaleString()} today</span>
                   <span>₦{remainingAfterFirst.toLocaleString()}</span>
                 </div>
               </div>
@@ -756,7 +782,7 @@ export default function PackageDetail() {
             <div className="grid grid-cols-2 gap-2.5">
               <div>
                 <label className="block text-[10px] font-bold uppercase tracking-wider text-gray-400 mb-1">
-                  First Deposit (Min ₦500)
+                  Pay Today (Min ₦500)
                 </label>
                 <input
                   type="number"
@@ -863,7 +889,7 @@ export default function PackageDetail() {
                   <Loader2 className="w-4 h-4 animate-spin" /> Starting Plan...
                 </>
               ) : (
-                <>Start Plan • Pay ₦{safeFirstDeposit.toLocaleString()}</>
+                <>Start Plan • Pay ₦{safeFirstDeposit.toLocaleString()} Today</>
               )}
             </button>
           </form>
