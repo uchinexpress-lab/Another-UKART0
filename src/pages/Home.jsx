@@ -12,7 +12,7 @@ import MealKitBanner from '@/components/home/MealKitBanner';
 import CustomerReviews from '@/components/home/CustomerReviews';
 import InfiniteProductGrid from '@/components/home/InfiniteProductGrid';
 import PullToRefresh from '@/components/home/PullToRefresh';
-import { currentHourSeed, hourlyShuffle } from '@/lib/hourlyShuffle';
+import { rankDailyWithPopularity, fetchPaidOrderCounts } from '@/lib/Merchandising';
 
 export default function Home() {
   const { isSectionVisible } = usePageContent('home');
@@ -21,7 +21,7 @@ export default function Home() {
   const [reviews, setReviews] = useState([]);
   const [weeklyDeals, setWeeklyDeals] = useState([]);
   const [explorePool, setExplorePool] = useState([]);
-  const [hourSeed, setHourSeed] = useState(currentHourSeed);
+  const [paidOrderCounts, setPaidOrderCounts] = useState({});
   const [loading, setLoading] = useState(true);
 
   const loadData = () =>
@@ -30,8 +30,9 @@ export default function Home() {
       base44.entities.Product.list(),
       base44.entities.Review.list(),
       base44.entities.HomepageSection.list(),
+      fetchPaidOrderCounts(base44.entities.Order),
     ])
-      .then(([pkgs, allProds, revs, hsections]) => {
+      .then(([pkgs, allProds, revs, hsections, orderCounts]) => {
         const prods = allProds.filter((p) => !p.is_hidden);
         const sMap = {};
         hsections.forEach((s) => {
@@ -55,6 +56,7 @@ export default function Home() {
         setReviews(revs);
         setWeeklyDeals(finalWd);
         setExplorePool(finalMte);
+        setPaidOrderCounts(orderCounts);
       })
       .catch((e) => {
         console.error('Failed to load home content:', e);
@@ -67,19 +69,14 @@ export default function Home() {
     loadData();
   }, []);
 
-  useEffect(() => {
-    const now = Date.now();
-    const nextHour = (Math.floor(now / 3600000) + 1) * 3600000;
-    const timer = setTimeout(
-      () => setHourSeed(currentHourSeed()),
-      Math.max(1000, nextHour - now)
-    );
-    return () => clearTimeout(timer);
-  }, [hourSeed]);
-
   const moreToExplore = useMemo(
-    () => hourlyShuffle(explorePool, hourSeed),
-    [explorePool, hourSeed]
+    () =>
+      rankDailyWithPopularity(explorePool, {
+        scope: 'home-more-to-explore',
+        orderCountMap: paidOrderCounts,
+        popularityWeight: 0.25,
+      }),
+    [explorePool, paidOrderCounts]
   );
 
   if (loading) {
