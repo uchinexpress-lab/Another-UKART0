@@ -17,8 +17,6 @@ import {
   Wallet,
   ChevronDown,
   Star,
-  ChevronLeft,
-  ChevronRight,
 } from 'lucide-react';
 import { useCart } from '@/context/CartContext';
 import MealKitDetail from '@/components/package/MealKitDetail';
@@ -43,9 +41,8 @@ export default function PackageDetail() {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
   const [showAllItems, setShowAllItems] = useState(true);
-  const [activePhotoIndex, setActivePhotoIndex] = useState(0);
   const [selectedVariantIndex, setSelectedVariantIndex] = useState(null);
-  const [galleryLightbox, setGalleryLightbox] = useState(null);
+  const [imageLightboxOpen, setImageLightboxOpen] = useState(false);
 
   const [showPlanModal, setShowPlanModal] = useState(false);
   const [durationDays, setDurationDays] = useState(30);
@@ -61,7 +58,6 @@ export default function PackageDetail() {
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
-    setActivePhotoIndex(0);
     setSelectedVariantIndex(null);
     Promise.all([
       base44.entities.Package.get(id),
@@ -91,19 +87,6 @@ export default function PackageDetail() {
 
   const chosenVariant =
     selectedVariantIndex != null ? variants[selectedVariantIndex] : null;
-
-  const galleryImages = useMemo(() => {
-    if (!pkg) return [];
-    const list = [];
-    if (chosenVariant?.image) list.push(chosenVariant.image);
-    if (Array.isArray(pkg.images)) {
-      pkg.images.forEach((u) => {
-        if (u && !list.includes(u)) list.push(u);
-      });
-    }
-    if (pkg.image && !list.includes(pkg.image)) list.push(pkg.image);
-    return list;
-  }, [pkg, chosenVariant]);
 
   const totalPrice =
     chosenVariant?.price ?? pkg?.total_price ?? pkg?.starting_price ?? 0;
@@ -174,7 +157,7 @@ export default function PackageDetail() {
       : 0;
   const walletBalance = Number(user?.wallet_balance || 0);
   const visibleItems = showAllItems ? pkg.items || [] : (pkg.items || []).slice(0, 6);
-  const currentHeroImage = galleryImages[activePhotoIndex] || pkg.image;
+  const currentHeroImage = chosenVariant?.image || pkg.image;
   const displayName = chosenVariant?.label
     ? `${pkg.name} — ${chosenVariant.label}`
     : pkg.name;
@@ -315,15 +298,12 @@ export default function PackageDetail() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F7F8FA] pb-14">
-      {/* Hero Photo Stage with Counter & Tap-to-View */}
+    <div className="min-h-screen bg-[#F7F8FA] pb-28">
+      {/* Single Hero Image Stage */}
       <div className="relative bg-gradient-to-b from-[#EBF4EE] to-[#F4F7F5] px-4 pt-2 pb-6">
         <button
           type="button"
-          onClick={() =>
-            galleryImages.length > 0 &&
-            setGalleryLightbox({ urls: galleryImages, index: activePhotoIndex })
-          }
+          onClick={() => currentHeroImage && setImageLightboxOpen(true)}
           className="h-52 w-full flex items-center justify-center focus:outline-none"
         >
           <Image
@@ -333,12 +313,6 @@ export default function PackageDetail() {
             fittingType="contain"
           />
         </button>
-
-        {galleryImages.length > 1 && (
-          <span className="absolute bottom-7 right-6 bg-black/60 text-white text-[10px] font-bold px-2.5 py-0.5 rounded-full">
-            {activePhotoIndex + 1}/{galleryImages.length}
-          </span>
-        )}
       </div>
 
       {/* Main Sheet Overlapping Hero */}
@@ -412,10 +386,9 @@ export default function PackageDetail() {
                   <button
                     key={idx}
                     type="button"
-                    onClick={() => {
-                      setSelectedVariantIndex(isSelected ? null : idx);
-                      setActivePhotoIndex(0);
-                    }}
+                    onClick={() =>
+                      setSelectedVariantIndex(isSelected ? null : idx)
+                    }
                     className={`shrink-0 flex items-center gap-2 px-2.5 py-1.5 rounded-xl border text-left transition-all ${
                       isSelected
                         ? 'border-[#1B7A43] bg-[#EBF6EF]/60 ring-1 ring-[#1B7A43]'
@@ -456,36 +429,6 @@ export default function PackageDetail() {
             </span>
           </div>
         )}
-
-        {/* Action Buttons */}
-        <div className="mt-3">
-          {isLivestock ? (
-            <button
-              type="button"
-              onClick={handleBuyOnce}
-              className="w-full h-9 rounded-full bg-[#1B7A43] hover:bg-[#0F3D24] text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-[0_3px_10px_rgba(27,122,67,0.2)] active:scale-95 transition-all"
-            >
-              <ShoppingBag className="w-3.5 h-3.5" /> Add to Cart • ₦{totalPrice.toLocaleString()}
-            </button>
-          ) : (
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={handleBuyOnce}
-                className="h-9 rounded-full bg-[#1B7A43] hover:bg-[#0F3D24] text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-[0_3px_10px_rgba(27,122,67,0.2)] active:scale-95 transition-all"
-              >
-                <ShoppingBag className="w-3.5 h-3.5 shrink-0" /> Buy Once
-              </button>
-              <button
-                type="button"
-                onClick={() => setShowPlanModal(true)}
-                className="h-9 rounded-full bg-[#EBF6EF] hover:bg-[#dceee2] text-[#1B7A43] text-xs font-bold flex items-center justify-center gap-1.5 active:scale-95 transition-all"
-              >
-                <PiggyBank className="w-3.5 h-3.5 shrink-0" /> Pay Small-Small
-              </button>
-            </div>
-          )}
-        </div>
 
         {/* Compact Assurance Strip */}
         <div className="mt-2.5 flex items-center justify-between gap-2 bg-[#F4F9F6] border border-[#DCEEE2] rounded-2xl px-3 py-2 text-[10.5px] font-semibold text-[#0F3D24]">
@@ -598,58 +541,68 @@ export default function PackageDetail() {
         />
       )}
 
-      {/* Hero Photo Lightbox */}
-      {galleryLightbox && (
+      {/* Permanent Sticky Bottom Action Bar (Temu style) */}
+      <div className="fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-gray-200/80 px-4 py-2.5 shadow-[0_-6px_20px_rgba(0,0,0,0.06)]">
+        <div className="max-w-md mx-auto flex items-center gap-2.5">
+          {isLivestock ? (
+            <button
+              type="button"
+              onClick={handleBuyOnce}
+              className="w-full h-11 rounded-full bg-[#1B7A43] hover:bg-[#0F3D24] text-white text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-[0_4px_12px_rgba(27,122,67,0.25)] active:scale-98 transition-all"
+            >
+              <ShoppingBag className="w-4 h-4" /> Order Now • ₦{totalPrice.toLocaleString()}
+            </button>
+          ) : (
+            <>
+              <button
+                type="button"
+                onClick={() => setShowPlanModal(true)}
+                className="flex-1 h-11 rounded-full bg-[#EBF6EF] hover:bg-[#dceee2] text-[#1B7A43] text-xs font-extrabold flex flex-col items-center justify-center leading-tight active:scale-98 transition-all px-2"
+              >
+                <span className="flex items-center gap-1">
+                  <PiggyBank className="w-3.5 h-3.5 shrink-0" /> Pay Small-Small
+                </span>
+                <span className="text-[10px] font-bold opacity-85">
+                  From ₦{dailyDebitForPlan.toLocaleString()}/day
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleBuyOnce}
+                className="flex-1 h-11 rounded-full bg-[#1B7A43] hover:bg-[#0F3D24] text-white text-xs font-extrabold flex flex-col items-center justify-center leading-tight shadow-[0_4px_12px_rgba(27,122,67,0.25)] active:scale-98 transition-all px-2"
+              >
+                <span className="flex items-center gap-1">
+                  <ShoppingBag className="w-3.5 h-3.5 shrink-0" /> Order Now
+                </span>
+                <span className="text-[10px] font-bold opacity-95">
+                  ₦{totalPrice.toLocaleString()}
+                </span>
+              </button>
+            </>
+          )}
+        </div>
+      </div>
+
+      {/* Single Image Fullscreen Viewer */}
+      {imageLightboxOpen && currentHeroImage && (
         <div
           className="fixed inset-0 z-[100] bg-black/95 flex items-center justify-center p-4"
-          onClick={() => setGalleryLightbox(null)}
+          onClick={() => setImageLightboxOpen(false)}
         >
           <button
             type="button"
-            onClick={() => setGalleryLightbox(null)}
+            onClick={() => setImageLightboxOpen(false)}
             className="absolute top-4 right-4 w-9 h-9 rounded-full bg-white/15 text-white flex items-center justify-center"
           >
             <X className="w-5 h-5" />
           </button>
-
-          {galleryLightbox.urls.length > 1 && (
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                const nextIdx =
-                  (galleryLightbox.index - 1 + galleryLightbox.urls.length) %
-                  galleryLightbox.urls.length;
-                setActivePhotoIndex(nextIdx);
-                setGalleryLightbox((prev) => ({ ...prev, index: nextIdx }));
-              }}
-              className="absolute left-3 w-9 h-9 rounded-full bg-white/15 text-white flex items-center justify-center"
-            >
-              <ChevronLeft className="w-5 h-5" />
-            </button>
-          )}
-
           <img
-            src={galleryLightbox.urls[galleryLightbox.index]}
+            src={currentHeroImage}
             alt={displayName}
             className="max-h-[85vh] max-w-full object-contain rounded-xl"
             onClick={(e) => e.stopPropagation()}
           />
-
-          {galleryLightbox.urls.length > 1 && (
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                const nextIdx = (galleryLightbox.index + 1) % galleryLightbox.urls.length;
-                setActivePhotoIndex(nextIdx);
-                setGalleryLightbox((prev) => ({ ...prev, index: nextIdx }));
-              }}
-              className="absolute right-3 w-9 h-9 rounded-full bg-white/15 text-white flex items-center justify-center"
-            >
-              <ChevronRight className="w-5 h-5" />
-            </button>
-          )}
         </div>
       )}
 
