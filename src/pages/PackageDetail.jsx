@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { base44 } from '@/api/base44Client';
 import {
@@ -16,6 +16,9 @@ import {
   ShieldCheck,
   Wallet,
   ChevronDown,
+  Star,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react';
 import { useCart } from '@/context/CartContext';
 import MealKitDetail from '@/components/package/MealKitDetail';
@@ -40,6 +43,9 @@ export default function PackageDetail() {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
   const [showAllItems, setShowAllItems] = useState(true);
+  const [activePhotoIndex, setActivePhotoIndex] = useState(0);
+  const [selectedVariantIndex, setSelectedVariantIndex] = useState(null);
+  const [galleryLightbox, setGalleryLightbox] = useState(null);
 
   const [showPlanModal, setShowPlanModal] = useState(false);
   const [durationDays, setDurationDays] = useState(30);
@@ -55,6 +61,8 @@ export default function PackageDetail() {
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
+    setActivePhotoIndex(0);
+    setSelectedVariantIndex(null);
     Promise.all([
       base44.entities.Package.get(id),
       base44.auth.me().catch(() => null),
@@ -74,7 +82,31 @@ export default function PackageDetail() {
     });
   }, [id]);
 
-  const totalPrice = pkg?.total_price ?? pkg?.starting_price ?? 0;
+  const variants = useMemo(() => {
+    if (!pkg) return [];
+    if (Array.isArray(pkg.variants) && pkg.variants.length > 0) return pkg.variants;
+    if (Array.isArray(pkg.sizes) && pkg.sizes.length > 0) return pkg.sizes;
+    return [];
+  }, [pkg]);
+
+  const chosenVariant =
+    selectedVariantIndex != null ? variants[selectedVariantIndex] : null;
+
+  const galleryImages = useMemo(() => {
+    if (!pkg) return [];
+    const list = [];
+    if (chosenVariant?.image) list.push(chosenVariant.image);
+    if (Array.isArray(pkg.images)) {
+      pkg.images.forEach((u) => {
+        if (u && !list.includes(u)) list.push(u);
+      });
+    }
+    if (pkg.image && !list.includes(pkg.image)) list.push(pkg.image);
+    return list;
+  }, [pkg, chosenVariant]);
+
+  const totalPrice =
+    chosenVariant?.price ?? pkg?.total_price ?? pkg?.starting_price ?? 0;
   const deliveryFee = getStockUpDeliveryFee(totalPrice);
   const totalTarget = totalPrice + deliveryFee;
 
@@ -133,20 +165,31 @@ export default function PackageDetail() {
 
   const isLivestock = pkg.group === 'livestock';
   const livestockDeliveryFee = Number(pkg.delivery_fee || 0);
-  const originalTotal = pkg.original_total ?? 0;
+  const originalTotal = chosenVariant?.original_price ?? pkg.original_total ?? 0;
   const itemCount = pkg.item_count ?? pkg.items?.length ?? 0;
   const savings = originalTotal - totalPrice;
+  const discountPct =
+    originalTotal > totalPrice && originalTotal > 0
+      ? Math.round(((originalTotal - totalPrice) / originalTotal) * 100)
+      : 0;
   const walletBalance = Number(user?.wallet_balance || 0);
   const visibleItems = showAllItems ? pkg.items || [] : (pkg.items || []).slice(0, 6);
+  const currentHeroImage = galleryImages[activePhotoIndex] || pkg.image;
+  const displayName = chosenVariant?.label
+    ? `${pkg.name} — ${chosenVariant.label}`
+    : pkg.name;
 
   const handleBuyOnce = () => {
     addItem({
-      id: `package-${pkg.id}`,
+      id: `package-${pkg.id}${chosenVariant?.label ? `-${chosenVariant.label}` : ''}`,
       package_id: pkg.id,
-      name: pkg.name,
+      variant_label: chosenVariant?.label || '',
+      name: displayName,
       price: totalPrice,
-      image: pkg.image,
-      unit: isLivestock ? '1 live animal' : `${itemCount} items`,
+      image: currentHeroImage,
+      unit: isLivestock
+        ? '1 live animal'
+        : chosenVariant?.unit || `${itemCount} items`,
       is_livestock: isLivestock,
       delivery_fee: isLivestock ? livestockDeliveryFee : 0,
     });
@@ -186,8 +229,8 @@ export default function PackageDetail() {
         customer_phone: phone.trim(),
         package_id: String(pkg.id),
         package_name: pkg.name,
-        package_image: pkg.image || '',
-        size_label: '',
+        package_image: currentHeroImage || '',
+        size_label: chosenVariant?.label || '',
         package_price: totalPrice,
         delivery_zone: zone,
         delivery_fee: deliveryFee,
@@ -272,30 +315,42 @@ export default function PackageDetail() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F7F8FA] pb-12">
-      {/* Full-View Hero Image Stage */}
+    <div className="min-h-screen bg-[#F7F8FA] pb-14">
+      {/* Hero Photo Stage with Counter & Tap-to-View */}
       <div className="relative bg-gradient-to-b from-[#EBF4EE] to-[#F4F7F5] px-4 pt-2 pb-6">
-        <div className="h-48 w-full flex items-center justify-center">
+        <button
+          type="button"
+          onClick={() =>
+            galleryImages.length > 0 &&
+            setGalleryLightbox({ urls: galleryImages, index: activePhotoIndex })
+          }
+          className="h-52 w-full flex items-center justify-center focus:outline-none"
+        >
           <Image
-            src={pkg.image}
-            alt={pkg.name}
+            src={currentHeroImage}
+            alt={displayName}
             className="w-full h-full object-contain drop-shadow-sm"
             fittingType="contain"
           />
-        </div>
+        </button>
+
+        {galleryImages.length > 1 && (
+          <span className="absolute bottom-7 right-6 bg-black/60 text-white text-[10px] font-bold px-2.5 py-0.5 rounded-full">
+            {activePhotoIndex + 1}/{galleryImages.length}
+          </span>
+        )}
       </div>
 
-      {/* Compact Curved White Main Sheet Overlapping Hero */}
+      {/* Main Sheet Overlapping Hero */}
       <div className="-mt-4 relative z-10 bg-white rounded-t-3xl px-4 pt-3.5 pb-3.5 shadow-[0_-4px_20px_rgba(15,61,36,0.04)]">
         {/* Top Meta Row */}
         <div className="flex items-center gap-2 mb-1">
-          {pkg.badge ? (
-            <span className="bg-[#EBF6EF] text-[#1B7A43] text-[10px] font-bold px-2.5 py-0.5 rounded-full">
-              {pkg.badge}
-            </span>
-          ) : (
-            <span className="bg-[#EBF6EF] text-[#1B7A43] text-[10px] font-bold px-2.5 py-0.5 rounded-full">
-              Curated Bundle
+          <span className="bg-[#EBF6EF] text-[#1B7A43] text-[10px] font-bold px-2.5 py-0.5 rounded-full">
+            {pkg.badge || 'Foodstuff Bundle'}
+          </span>
+          {pkg.sold_count != null && (
+            <span className="text-[11px] font-semibold text-gray-500">
+              {Number(pkg.sold_count).toLocaleString()}+ sold
             </span>
           )}
           {pkg.delivery_time && (
@@ -305,18 +360,18 @@ export default function PackageDetail() {
           )}
         </div>
 
-        {/* Title & Compact Subtitle */}
+        {/* Title & Subtitle */}
         <h1 className="text-[18px] font-extrabold text-gray-900 leading-tight tracking-tight">
-          {pkg.name}
+          {displayName}
         </h1>
         {pkg.description && (
-          <p className="text-xs text-gray-500 mt-0.5 line-clamp-1">
+          <p className="text-xs text-gray-500 mt-0.5 line-clamp-2">
             {pkg.description}
           </p>
         )}
 
-        {/* Tight Price & Savings Row */}
-        <div className="flex items-center gap-2 mt-2">
+        {/* Price, Discount & Savings Row */}
+        <div className="flex items-center gap-2 mt-2 flex-wrap">
           <span className="text-lg font-extrabold text-gray-900">
             ₦{totalPrice.toLocaleString()}
           </span>
@@ -325,12 +380,71 @@ export default function PackageDetail() {
               ₦{originalTotal.toLocaleString()}
             </span>
           )}
+          {discountPct > 0 && (
+            <span className="border border-[#1B7A43]/30 text-[#1B7A43] text-[10px] font-bold px-1.5 py-0.5 rounded-md">
+              {discountPct}% OFF
+            </span>
+          )}
           {savings > 0 && (
             <span className="ml-auto bg-[#EBF6EF] text-[#1B7A43] text-[10.5px] font-bold px-2 py-0.5 rounded-full">
               Save ₦{savings.toLocaleString()}
             </span>
           )}
         </div>
+
+        {/* Foodstuff Variant / Tier Swatches */}
+        {variants.length > 0 && (
+          <div className="mt-3 pt-2.5 border-t border-gray-100">
+            <div className="flex items-center justify-between mb-1.5">
+              <span className="text-[11px] font-bold text-gray-700">
+                Select foodstuff option:
+              </span>
+              {chosenVariant?.label && (
+                <span className="text-[11px] font-bold text-[#1B7A43]">
+                  {chosenVariant.label}
+                </span>
+              )}
+            </div>
+            <div className="flex gap-2 overflow-x-auto scrollbar-hide pb-0.5">
+              {variants.map((v, idx) => {
+                const isSelected = selectedVariantIndex === idx;
+                return (
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={() => {
+                      setSelectedVariantIndex(isSelected ? null : idx);
+                      setActivePhotoIndex(0);
+                    }}
+                    className={`shrink-0 flex items-center gap-2 px-2.5 py-1.5 rounded-xl border text-left transition-all ${
+                      isSelected
+                        ? 'border-[#1B7A43] bg-[#EBF6EF]/60 ring-1 ring-[#1B7A43]'
+                        : 'border-gray-200 bg-white hover:border-gray-300'
+                    }`}
+                  >
+                    {(v.image || pkg.image) && (
+                      <img
+                        src={v.image || pkg.image}
+                        alt={v.label || `Option ${idx + 1}`}
+                        className="w-8 h-8 rounded-lg object-contain bg-[#F4F7F5]"
+                      />
+                    )}
+                    <div>
+                      <p className="text-[11px] font-bold text-gray-900 leading-tight">
+                        {v.label || `Option ${idx + 1}`}
+                      </p>
+                      {v.price != null && (
+                        <p className="text-[10px] font-semibold text-[#1B7A43]">
+                          ₦{Number(v.price).toLocaleString()}
+                        </p>
+                      )}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
 
         {/* Livestock Delivery Notice */}
         {isLivestock && (
@@ -373,18 +487,18 @@ export default function PackageDetail() {
           )}
         </div>
 
-        {/* Inflation-Protected Bundle Banner */}
-        {!isLivestock && (
-          <div className="mt-2.5 bg-[#F4F9F6] border border-[#DCEEE2] rounded-2xl p-2.5 flex items-center gap-2.5">
-            <span className="w-7 h-7 rounded-full bg-[#EBF6EF] text-[#1B7A43] flex items-center justify-center shrink-0">
-              <ShieldCheck className="w-4 h-4" />
-            </span>
-            <p className="text-[11px] text-gray-600 leading-snug">
-              <strong className="text-gray-900">Inflation-Protected Bundle:</strong> Lock this price from{' '}
-              <strong className="text-[#1B7A43]">₦{dailyDebitForPlan.toLocaleString()}/day</strong> with Pay Small-Small and get doorstep delivery once completed.
-            </p>
-          </div>
-        )}
+        {/* Compact Assurance Strip */}
+        <div className="mt-2.5 flex items-center justify-between gap-2 bg-[#F4F9F6] border border-[#DCEEE2] rounded-2xl px-3 py-2 text-[10.5px] font-semibold text-[#0F3D24]">
+          <span className="flex items-center gap-1">
+            <ShieldCheck className="w-3.5 h-3.5 text-[#1B7A43] shrink-0" /> Freshness check
+          </span>
+          <span>•</span>
+          <span className="flex items-center gap-1">
+            <Star className="w-3.5 h-3.5 fill-[#1B7A43] text-[#1B7A43] shrink-0" /> Verified buyers
+          </span>
+          <span>•</span>
+          <span>Safe delivery</span>
+        </div>
       </div>
 
       {/* Included Items Card */}
@@ -475,13 +589,68 @@ export default function PackageDetail() {
         </div>
       )}
 
-      {/* Verified Package Reviews */}
+      {/* Verified Foodstuff Reviews */}
       {!isLivestock && (
         <PackageReviewsSection
           packageType="foodstuff_package"
           packageId={pkg.id}
           packageName={pkg.name}
         />
+      )}
+
+      {/* Hero Photo Lightbox */}
+      {galleryLightbox && (
+        <div
+          className="fixed inset-0 z-[100] bg-black/95 flex items-center justify-center p-4"
+          onClick={() => setGalleryLightbox(null)}
+        >
+          <button
+            type="button"
+            onClick={() => setGalleryLightbox(null)}
+            className="absolute top-4 right-4 w-9 h-9 rounded-full bg-white/15 text-white flex items-center justify-center"
+          >
+            <X className="w-5 h-5" />
+          </button>
+
+          {galleryLightbox.urls.length > 1 && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                const nextIdx =
+                  (galleryLightbox.index - 1 + galleryLightbox.urls.length) %
+                  galleryLightbox.urls.length;
+                setActivePhotoIndex(nextIdx);
+                setGalleryLightbox((prev) => ({ ...prev, index: nextIdx }));
+              }}
+              className="absolute left-3 w-9 h-9 rounded-full bg-white/15 text-white flex items-center justify-center"
+            >
+              <ChevronLeft className="w-5 h-5" />
+            </button>
+          )}
+
+          <img
+            src={galleryLightbox.urls[galleryLightbox.index]}
+            alt={displayName}
+            className="max-h-[85vh] max-w-full object-contain rounded-xl"
+            onClick={(e) => e.stopPropagation()}
+          />
+
+          {galleryLightbox.urls.length > 1 && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                const nextIdx = (galleryLightbox.index + 1) % galleryLightbox.urls.length;
+                setActivePhotoIndex(nextIdx);
+                setGalleryLightbox((prev) => ({ ...prev, index: nextIdx }));
+              }}
+              className="absolute right-3 w-9 h-9 rounded-full bg-white/15 text-white flex items-center justify-center"
+            >
+              <ChevronRight className="w-5 h-5" />
+            </button>
+          )}
+        </div>
       )}
 
       {/* Inline Pay Small-Small Slide-Up Drawer */}
@@ -491,14 +660,13 @@ export default function PackageDetail() {
             onSubmit={handleStartPlan}
             className="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl p-5 space-y-3.5 shadow-2xl max-h-[90vh] overflow-y-auto"
           >
-            {/* Modal Header */}
             <div className="flex items-center justify-between pb-1">
               <div>
                 <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-[#1B7A43]">
                   <PiggyBank className="w-3.5 h-3.5" /> Pay Small-Small
                 </span>
                 <h3 className="text-base font-extrabold text-gray-900 leading-tight mt-0.5">
-                  {pkg.name}
+                  {displayName}
                 </h3>
               </div>
               <button
@@ -510,7 +678,6 @@ export default function PackageDetail() {
               </button>
             </div>
 
-            {/* 1. Plan Duration Segmented Control */}
             <div>
               <label className="block text-[10px] font-bold uppercase tracking-wider text-gray-400 mb-1.5">
                 1. Plan Duration (Max 2 Months • Min ₦500/day)
@@ -543,7 +710,6 @@ export default function PackageDetail() {
               )}
             </div>
 
-            {/* 2. Remaining Balance Split Segmented Control */}
             <div>
               <label className="block text-[10px] font-bold uppercase tracking-wider text-gray-400 mb-1.5">
                 2. Remaining Balance Split
@@ -569,7 +735,6 @@ export default function PackageDetail() {
               </div>
             </div>
 
-            {/* Transparent Price + Delivery Breakdown Card */}
             <div className="rounded-2xl bg-[#EBF6EF] p-3.5 space-y-2">
               <div className="text-center">
                 {remainingAfterFirst > 0 ? (
@@ -584,7 +749,6 @@ export default function PackageDetail() {
                 )}
               </div>
 
-              {/* Explicit Itemized Breakdown */}
               <div className="bg-white/80 rounded-xl p-2.5 space-y-1 text-[11px]">
                 <div className="flex justify-between text-gray-600">
                   <span>Bundle Price</span>
@@ -612,7 +776,6 @@ export default function PackageDetail() {
               </p>
             </div>
 
-            {/* Deposit & Delivery Zone */}
             <div className="grid grid-cols-2 gap-2.5">
               <div>
                 <label className="block text-[10px] font-bold uppercase tracking-wider text-gray-400 mb-1">
@@ -643,7 +806,6 @@ export default function PackageDetail() {
               </div>
             </div>
 
-            {/* Date & Phone */}
             <div className="grid grid-cols-2 gap-2.5">
               <div>
                 <label className="text-[10px] font-bold uppercase tracking-wider text-gray-400 flex items-center gap-1 mb-1">
@@ -671,7 +833,6 @@ export default function PackageDetail() {
               </div>
             </div>
 
-            {/* Address */}
             <div>
               <label className="text-[10px] font-bold uppercase tracking-wider text-gray-400 flex items-center gap-1 mb-1">
                 <MapPin className="w-3 h-3 text-[#1B7A43]" /> Delivery Address & Landmark
@@ -686,7 +847,6 @@ export default function PackageDetail() {
               />
             </div>
 
-            {/* Auto-debit & Wallet Toggles */}
             {remainingAfterFirst > 0 && (
               <label className="flex items-center justify-between bg-[#F4F7F5] rounded-xl px-3 py-2.5 text-[11px] font-semibold text-gray-800 cursor-pointer">
                 <span>
@@ -716,7 +876,6 @@ export default function PackageDetail() {
               </label>
             )}
 
-            {/* Submit CTA */}
             <button
               type="submit"
               disabled={submitting}
