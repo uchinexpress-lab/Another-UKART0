@@ -15,7 +15,7 @@ export default function PackageCarousel({ packages }) {
       <div className="flex items-center justify-between px-4 mb-2">
         <div>
           <h2 className="text-base font-extrabold text-gray-900 tracking-tight">
-            Grocery Packages
+            Foodstuff Packages
           </h2>
           <p className="text-[11px] text-gray-500">
             Curated bundles, ready in minutes
