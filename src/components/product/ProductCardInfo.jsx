@@ -9,23 +9,23 @@ export default function ProductCardInfo({
   return (
     <div
       data-product-info
-      className="w-full h-[64px] shrink-0 grow-0 p-2 flex flex-col justify-between"
+      className="w-full p-2 flex flex-col gap-1"
     >
       <h3
         data-product-name
-        className="h-[26px] overflow-hidden text-[11px] font-bold text-gray-900 leading-[13px] line-clamp-2"
+        className="text-[11px] font-bold text-gray-900 leading-[14px] line-clamp-2"
       >
         {product.name}
       </h3>
 
-      <div data-product-price-area className="h-[22px] overflow-hidden flex flex-col justify-end">
+      <div data-product-price-area className="flex flex-col">
         <span
           data-product-price
           className={`block font-extrabold ${
             comingSoon
               ? 'leading-none whitespace-nowrap text-[9.5px] text-gray-400'
               : priceInfo.isRange
-              ? 'leading-[11px] whitespace-normal text-[9.5px] text-[#1E7E34]'
+              ? 'leading-[12px] whitespace-normal text-[10px] text-[#1E7E34]'
               : 'leading-none whitespace-nowrap text-[11px] text-[#1E7E34]'
           }`}
         >
