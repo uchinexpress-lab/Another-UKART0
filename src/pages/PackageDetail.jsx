@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { useCart } from '@/context/CartContext';
 import MealKitDetail from '@/components/package/MealKitDetail';
+import PackageReviewsSection from '@/components/reviews/PackageReviewsSection';
 import { Image } from '@/components/ui/image';
 import { getStockUpDeliveryFee } from '@/lib/stockUpDelivery';
 import { toast } from '@/components/ui/use-toast';
@@ -472,6 +473,15 @@ export default function PackageDetail() {
             </div>
           </div>
         </div>
+      )}
+
+      {/* Verified Package Reviews */}
+      {!isLivestock && (
+        <PackageReviewsSection
+          packageType="foodstuff_package"
+          packageId={pkg.id}
+          packageName={pkg.name}
+        />
       )}
 
       {/* Inline Pay Small-Small Slide-Up Drawer */}
