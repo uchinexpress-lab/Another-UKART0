@@ -127,7 +127,7 @@ INSERT INTO page_contents (page_key, page_label, content, sections) VALUES
     'deals_subtitle', 'Save big on everyday essentials',
     'reviews_title', 'What Our Customers Say',
     'reviews_subtitle', 'Real reviews from happy shoppers across Nigeria',
-    'packages_title', 'Curated Grocery Packages',
+    'packages_title', 'Curated Foodstuff Packages',
     'packages_subtitle', 'Save more with our pre-built bundles',
     'footer_text', 'Ukart — Fresh groceries delivered across Nigeria',
     'footer_contact', 'support@ukartapp.com',
