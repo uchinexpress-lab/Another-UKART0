@@ -79,6 +79,22 @@ export default function Home() {
     [explorePool, paidOrderCounts]
   );
 
+  const bestSellers = useMemo(() => {
+    const withOrders = products.filter(
+      (p) => Number(paidOrderCounts[p.id] || 0) > 0
+    );
+    const pool =
+      withOrders.length > 0
+        ? withOrders
+        : products.filter((p) => p.is_best_seller);
+
+    return rankDailyWithPopularity(pool, {
+      scope: 'home-best-sellers',
+      orderCountMap: paidOrderCounts,
+      popularityWeight: withOrders.length > 0 ? 0.85 : 0.25,
+    }).slice(0, 10);
+  }, [products, paidOrderCounts]);
+
   if (loading) {
     return (
       <div className="min-h-screen bg-[#F7F8FA] flex justify-center items-center p-8">
@@ -86,8 +102,6 @@ export default function Home() {
       </div>
     );
   }
-
-  const bestSellers = products.filter((p) => p.is_best_seller);
 
   return (
     <PullToRefresh onRefresh={loadData}>
