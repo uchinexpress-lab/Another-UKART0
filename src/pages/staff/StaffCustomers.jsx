@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect } from 'react';
 import { base44 } from '@/api/base44Client';
 import {
@@ -72,7 +71,8 @@ export default function StaffCustomers() {
       String(customer.name || customer.full_name || '')
         .toLowerCase().includes(query) ||
       String(customer.email || '').toLowerCase().includes(query) ||
-      String(customer.phone || '').toLowerCase().includes(query)
+      String(customer.phone || '').toLowerCase().includes(query) ||
+      String(customer.location || '').toLowerCase().includes(query)
     );
   });
 
@@ -154,7 +154,7 @@ export default function StaffCustomers() {
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search by name, email, or phone"
+            placeholder="Search by name, email, phone, or location"
             className="w-full pl-9 pr-3 h-10 text-sm rounded-lg border border-gray-200 outline-none focus:border-[#2E7D32]"
           />
         </div>
@@ -204,6 +204,8 @@ export default function StaffCustomers() {
                 <tr>
                   <th className="text-left px-4 py-3 font-semibold">Customer</th>
                   <th className="text-left px-4 py-3 font-semibold">Contact</th>
+                  <th className="text-left px-4 py-3 font-semibold">Location</th>
+                  <th className="text-left px-4 py-3 font-semibold">Registered</th>
                   <th className="text-left px-4 py-3 font-semibold">Orders</th>
                   <th className="text-left px-4 py-3 font-semibold">Total Spent</th>
                   <th className="text-left px-4 py-3 font-semibold">Last Order</th>
@@ -250,6 +252,14 @@ export default function StaffCustomers() {
                             {phone}
                           </p>
                         )}
+                      </td>
+
+                      <td className="px-4 py-3 text-xs text-gray-600 max-w-[180px] truncate">
+                        {customer.location || '—'}
+                      </td>
+
+                      <td className="px-4 py-3 text-xs text-gray-500 whitespace-nowrap">
+                        {formatDate(customer.registeredAt)}
                       </td>
 
                       <td className="px-4 py-3 font-medium">
