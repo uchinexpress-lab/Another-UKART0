@@ -22,7 +22,7 @@ const STATUS = {
   out_of_stock: { label: 'Out of Stock', cls: 'bg-red-100 text-red-700' },
 };
 
-const TYPE_LABEL = { foodstuff: 'Foodstuff', meal_kit: 'Meal Kit', package: 'Package' };
+const TYPE_LABEL = { grocery: 'Foodstuff', meal_kit: 'Meal Kit', package: 'Package' };
 
 export default function AdminProducts() {
   const navigate = useNavigate();
@@ -161,7 +161,7 @@ export default function AdminProducts() {
         <div className="grid grid-cols-2 gap-2">
           <SheetSelect value={catFilter} onChange={setCatFilter} title="Category" triggerClassName="text-sm flex items-center justify-between border border-gray-200 rounded-xl px-3 py-2.5 bg-card" options={[{ value: 'all', label: 'All categories' }, ...categories.map((c) => ({ value: c.id, label: c.name }))]} />
           <SheetSelect value={availFilter} onChange={setAvailFilter} title="Availability" triggerClassName="text-sm flex items-center justify-between border border-gray-200 rounded-xl px-3 py-2.5 bg-card" options={[{ value: 'all', label: 'All availability' }, { value: 'in_stock', label: 'In Stock' }, { value: 'low_stock', label: 'Low Stock' }, { value: 'out_of_stock', label: 'Out of Stock' }]} />
-          <SheetSelect value={typeFilter} onChange={setTypeFilter} title="Type" triggerClassName="text-sm flex items-center justify-between border border-gray-200 rounded-xl px-3 py-2.5 bg-card" options={[{ value: 'all', label: 'All types' }, { value: 'grocery', label: 'Foodstuff' }, { value: 'meal_kit', label: 'Meal Kit' }, { value: 'package', label: 'Package' }]} />
+          <SheetSelect value={typeFilter} onChange={setTypeFilter} title="Type" triggerClassName="text-sm flex items-center justify-between border border-gray-200 rounded-xl px-3 py-2.5 bg-card" options={[{ value: 'all', label: 'All types' }, { value: 'foodstuff', label: 'Foodstuff' }, { value: 'meal_kit', label: 'Meal Kit' }, { value: 'package', label: 'Package' }]} />
           <SheetSelect value={sort} onChange={setSort} title="Sort by" triggerClassName="text-sm flex items-center justify-between border border-gray-200 rounded-xl px-3 py-2.5 bg-card" options={[{ value: 'newest', label: 'Newest first' }, { value: 'oldest', label: 'Oldest first' }, { value: 'price', label: 'Price (low→high)' }, { value: 'name', label: 'Name (A→Z)' }]} />
         </div>
       </div>
