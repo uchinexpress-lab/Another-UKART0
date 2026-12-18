@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { base44 } from '@/api/base44Client';
 import {
   Search, Plus, ImagePlus, Pencil, Copy, Eye, EyeOff, Trash2,
-  Package, Boxes, AlertTriangle, XCircle, CheckCircle2, MoreVertical, Loader2,
+  Package, Boxes, AlertTriangle, XCircle, CheckCircle2, MoreVertical, Loader2, Images,
 } from 'lucide-react';
 import {
   DropdownMenu,
@@ -22,7 +22,12 @@ const STATUS = {
   out_of_stock: { label: 'Out of Stock', cls: 'bg-red-100 text-red-700' },
 };
 
-const TYPE_LABEL = { grocery: 'Foodstuff', meal_kit: 'Meal Kit', package: 'Package' };
+const TYPE_LABEL = {
+  grocery: 'Foodstuff',
+  foodstuff: 'Foodstuff',
+  meal_kit: 'Meal Kit',
+  package: 'Foodstuff Package',
+};
 
 export default function AdminProducts() {
   const navigate = useNavigate();
@@ -58,7 +63,13 @@ export default function AdminProducts() {
     if (search) list = list.filter((p) => p.name?.toLowerCase().includes(search.toLowerCase()));
     if (catFilter !== 'all') list = list.filter((p) => p.category_id === catFilter);
     if (availFilter !== 'all') list = list.filter((p) => (p.stock_status || 'in_stock') === availFilter);
-    if (typeFilter !== 'all') list = list.filter((p) => (p.product_type || 'grocery') === typeFilter);
+    if (typeFilter !== 'all') {
+      list = list.filter((p) => {
+        const t = p.product_type || 'grocery';
+        if (typeFilter === 'foodstuff') return t === 'foodstuff' || t === 'grocery';
+        return t === typeFilter;
+      });
+    }
     switch (sort) {
       case 'newest': list.sort((a, b) => new Date(b.created_date) - new Date(a.created_date)); break;
       case 'oldest': list.sort((a, b) => new Date(a.created_date) - new Date(b.created_date)); break;
@@ -110,12 +121,19 @@ export default function AdminProducts() {
     return p.price ? `₦${p.price.toLocaleString()}` : '—';
   };
 
+  const getBannerCount = (p) => {
+    if (Array.isArray(p.banner_images) && p.banner_images.length) {
+      return Math.min(3, p.banner_images.filter(Boolean).length);
+    }
+    return p.image ? 1 : 0;
+  };
+
   return (
     <div className="p-4 pb-24">
       <div className="flex items-center justify-between mb-3">
         <div>
           <h1 className="text-xl font-bold text-foreground">Products & Inventory</h1>
-          <p className="text-xs text-muted-foreground">Manage groceries, meal kits & stock</p>
+          <p className="text-xs text-muted-foreground">Manage foodstuff, meal kits & stock</p>
         </div>
       </div>
 
@@ -161,7 +179,7 @@ export default function AdminProducts() {
         <div className="grid grid-cols-2 gap-2">
           <SheetSelect value={catFilter} onChange={setCatFilter} title="Category" triggerClassName="text-sm flex items-center justify-between border border-gray-200 rounded-xl px-3 py-2.5 bg-card" options={[{ value: 'all', label: 'All categories' }, ...categories.map((c) => ({ value: c.id, label: c.name }))]} />
           <SheetSelect value={availFilter} onChange={setAvailFilter} title="Availability" triggerClassName="text-sm flex items-center justify-between border border-gray-200 rounded-xl px-3 py-2.5 bg-card" options={[{ value: 'all', label: 'All availability' }, { value: 'in_stock', label: 'In Stock' }, { value: 'low_stock', label: 'Low Stock' }, { value: 'out_of_stock', label: 'Out of Stock' }]} />
-          <SheetSelect value={typeFilter} onChange={setTypeFilter} title="Type" triggerClassName="text-sm flex items-center justify-between border border-gray-200 rounded-xl px-3 py-2.5 bg-card" options={[{ value: 'all', label: 'All types' }, { value: 'foodstuff', label: 'Foodstuff' }, { value: 'meal_kit', label: 'Meal Kit' }, { value: 'package', label: 'Package' }]} />
+          <SheetSelect value={typeFilter} onChange={setTypeFilter} title="Type" triggerClassName="text-sm flex items-center justify-between border border-gray-200 rounded-xl px-3 py-2.5 bg-card" options={[{ value: 'all', label: 'All types' }, { value: 'foodstuff', label: 'Foodstuff' }, { value: 'meal_kit', label: 'Meal Kit' }, { value: 'package', label: 'Foodstuff Package' }]} />
           <SheetSelect value={sort} onChange={setSort} title="Sort by" triggerClassName="text-sm flex items-center justify-between border border-gray-200 rounded-xl px-3 py-2.5 bg-card" options={[{ value: 'newest', label: 'Newest first' }, { value: 'oldest', label: 'Oldest first' }, { value: 'price', label: 'Price (low→high)' }, { value: 'name', label: 'Name (A→Z)' }]} />
         </div>
       </div>
@@ -175,6 +193,7 @@ export default function AdminProducts() {
         <div className="space-y-2">
           {filtered.map((p) => {
             const st = STATUS[p.stock_status || 'in_stock'];
+            const bannerCount = getBannerCount(p);
             return (
               <div key={p.id} className="flex items-center gap-3 bg-card rounded-xl border border-border p-2.5">
                 <div className="w-14 h-14 rounded-lg overflow-hidden bg-muted shrink-0">
@@ -188,10 +207,12 @@ export default function AdminProducts() {
                   <div className="text-[11px] text-muted-foreground truncate">
                     {p.category_name || 'Uncategorized'} · {TYPE_LABEL[p.product_type || 'grocery']}
                   </div>
-                  <div className="flex items-center gap-2 mt-1">
+                  <div className="flex items-center gap-2 mt-1 flex-wrap">
                     <span className="text-xs font-bold text-[#2E7D32]">{priceRange(p)}</span>
                     <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded-full ${st.cls}`}>{st.label}</span>
-                    {p.variants?.length > 0 && <span className="text-[10px] text-muted-foreground">{p.variants.length} variants</span>}
+                    <span className="inline-flex items-center gap-0.5 text-[10px] text-muted-foreground">
+                      <Images className="w-3 h-3" /> {bannerCount}/3 banners
+                    </span>
                   </div>
                 </div>
                 <DropdownMenu>
@@ -199,7 +220,7 @@ export default function AdminProducts() {
                     <MoreVertical className="w-4 h-4 text-muted-foreground" />
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end">
-                    <DropdownMenuItem onClick={() => navigate(`/admin/products/${p.id}`)}><Pencil className="w-3.5 h-3.5 mr-2" /> Edit</DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => navigate(`/admin/products/${p.id}`)}><Pencil className="w-3.5 h-3.5 mr-2" /> Edit (Up to 3 Banners)</DropdownMenuItem>
                     <DropdownMenuItem onClick={() => duplicate(p)}><Copy className="w-3.5 h-3.5 mr-2" /> Duplicate</DropdownMenuItem>
                     <DropdownMenuItem onClick={() => toggleHide(p)}>{p.is_hidden ? <Eye className="w-3.5 h-3.5 mr-2" /> : <EyeOff className="w-3.5 h-3.5 mr-2" />} {p.is_hidden ? 'Unhide' : 'Hide'}</DropdownMenuItem>
                     <DropdownMenuItem onClick={() => markStatus(p, 'in_stock')}><CheckCircle2 className="w-3.5 h-3.5 mr-2" /> Mark In Stock</DropdownMenuItem>
