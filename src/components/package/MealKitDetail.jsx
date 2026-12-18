@@ -19,6 +19,7 @@ import ProteinOptionCard from './ProteinOptionCard';
 import MealKitIngredients from './MealKitIngredients';
 import MealKitSizes from './MealKitSizes';
 import MealKitAddons from './MealKitAddons';
+import PackageReviewsSection from '@/components/reviews/PackageReviewsSection';
 
 const STOCK_CONFIG = {
   in_stock: {
@@ -186,6 +187,7 @@ export default function MealKitDetail({ pkg }) {
     setSelectedOptional({});
     navigate('/cart');
   };
+
   return (
     <div className="min-h-screen bg-[#F7F8FA] pb-16">
       {/* Crisp Unblurred Hero Stage */}
@@ -300,6 +302,7 @@ export default function MealKitDetail({ pkg }) {
         onSelect={setSelectedSize}
       />
       <MealKitIngredients items={pkg.items} />
+
       {/* Cooking Method */}
       {cookingSteps.length > 0 && (
         <div className="px-4 mt-4">
@@ -486,6 +489,13 @@ export default function MealKitDetail({ pkg }) {
           </div>
         </div>
       )}
+
+      {/* Verified Meal Kit Reviews */}
+      <PackageReviewsSection
+        packageType="meal_kit"
+        packageId={pkg.id}
+        packageName={pkg.name}
+      />
     </div>
   );
 }
