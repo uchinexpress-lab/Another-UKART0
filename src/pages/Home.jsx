@@ -69,6 +69,16 @@ export default function Home() {
     loadData();
   }, []);
 
+  const rankedWeeklyDeals = useMemo(
+    () =>
+      rankDailyWithPopularity(weeklyDeals, {
+        scope: 'home-weekly-deals',
+        orderCountMap: paidOrderCounts,
+        popularityWeight: 0.25,
+      }),
+    [weeklyDeals, paidOrderCounts]
+  );
+
   const moreToExplore = useMemo(
     () =>
       rankDailyWithPopularity(explorePool, {
@@ -117,7 +127,7 @@ export default function Home() {
           </div>
         )}
         {isSectionVisible('deals', true) && (
-          <WeeklyDeals products={weeklyDeals} />
+          <WeeklyDeals products={rankedWeeklyDeals} />
         )}
         <LivestockCarousel packages={packages} />
         {isSectionVisible('meal_kits', true) && <MealKitBanner />}
