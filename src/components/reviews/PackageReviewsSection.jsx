@@ -18,10 +18,13 @@ function formatReviewDate(iso) {
 export default function PackageReviewsSection({ packageType, packageId, packageName }) {
   const [reviews, setReviews] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [filterRating, setFilterRating] = useState(0); // 0 = all, 5 = 5-star, etc.
+  const [filterRating, setFilterRating] = useState(0);
   const [withPhotosOnly, setWithPhotosOnly] = useState(false);
-  const [lightbox, setLightbox] = useState(null); // { urls: [], index: 0 }
+  const [lightbox, setLightbox] = useState(null);
   const [helpfulClicked, setHelpfulClicked] = useState({});
+
+  const receivedLabel =
+    packageType === 'meal_kit' ? 'Meal kit received:' : 'Foodstuff received:';
 
   useEffect(() => {
     let active = true;
@@ -59,7 +62,9 @@ export default function PackageReviewsSection({ packageType, packageId, packageN
     if (count === 0) return { avg: 0, count: 0, fiveStar: 0, withPhotos: 0 };
     const sum = reviews.reduce((s, r) => s + Number(r.rating || 0), 0);
     const fiveStar = reviews.filter((r) => Number(r.rating) === 5).length;
-    const withPhotos = reviews.filter((r) => Array.isArray(r.photo_urls) && r.photo_urls.length > 0).length;
+    const withPhotos = reviews.filter(
+      (r) => Array.isArray(r.photo_urls) && r.photo_urls.length > 0
+    ).length;
     return {
       avg: (sum / count).toFixed(1),
       count,
@@ -83,7 +88,9 @@ export default function PackageReviewsSection({ packageType, packageId, packageN
   const visibleReviews = useMemo(() => {
     return reviews.filter((r) => {
       if (filterRating > 0 && Number(r.rating) !== filterRating) return false;
-      if (withPhotosOnly && (!Array.isArray(r.photo_urls) || r.photo_urls.length === 0)) return false;
+      if (withPhotosOnly && (!Array.isArray(r.photo_urls) || r.photo_urls.length === 0)) {
+        return false;
+      }
       return true;
     });
   }, [reviews, filterRating, withPhotosOnly]);
@@ -218,7 +225,7 @@ export default function PackageReviewsSection({ packageType, packageId, packageN
         {visibleReviews.length === 0 ? (
           <div className="py-5 text-center">
             <p className="text-xs font-semibold text-gray-600">
-              No reviews yet for {packageName || 'this package'}.
+              No reviews yet for {packageName || 'this foodstuff'}.
             </p>
             <p className="text-[11px] text-gray-400 mt-0.5">
               Once your order is delivered, you&apos;ll be prompted to rate and share photos.
@@ -259,9 +266,9 @@ export default function PackageReviewsSection({ packageType, packageId, packageN
                     ))}
                   </div>
 
-                  {/* Package Received Label */}
+                  {/* Foodstuff Received Label */}
                   <p className="text-[11px] text-gray-500">
-                    Package received:{' '}
+                    {receivedLabel}{' '}
                     <span className="font-semibold text-gray-700">
                       {review.package_name}
                       {review.package_variant_label ? ` / ${review.package_variant_label}` : ''}
