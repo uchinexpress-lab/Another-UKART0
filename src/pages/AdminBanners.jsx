@@ -25,7 +25,7 @@ export default function AdminBanners() {
       .then((all) => {
         const sorted = all.sort((a, b) => {
           if (a.location !== b.location) return a.location.localeCompare(b.location);
-          return (a.order || 0) - (b.order || 0);
+          return (a.order ?? 0) - (b.order ?? 0);
         });
         setBanners(sorted);
         setLoading(false);
@@ -51,23 +51,53 @@ export default function AdminBanners() {
     : banners.filter((b) => b.location === filter);
 
   // Order is numbered per location: only banners sharing a location renumber
-  // each other, so a drag never disturbs another location's sequence.
+  // each other, so a move/drag never disturbs another location's sequence.
   const persistOrder = async (renumbered) => {
     const orderById = {};
-    const payload = [];
-    Object.values(renumbered).forEach((list) =>
+    const updates = [];
+
+    Object.values(renumbered).forEach((list) => {
       list.forEach((b, i) => {
         orderById[b.id] = i;
-        payload.push({ id: b.id, order: i });
-      })
-    );
-    setBanners((prev) =>
-      prev.map((b) => (orderById[b.id] != null ? { ...b, order: orderById[b.id] } : b))
-    );
+        updates.push({ id: b.id, order: i });
+      });
+    });
+
+    if (updates.length === 0) return;
+
+    // Optimistically update local state immediately
+    setBanners((prev) => {
+      const next = prev.map((b) =>
+        Object.prototype.hasOwnProperty.call(orderById, b.id)
+          ? { ...b, order: orderById[b.id] }
+          : b
+      );
+      return next.sort((a, b) => {
+        if (a.location !== b.location) {
+          return String(a.location || '').localeCompare(String(b.location || ''));
+        }
+        return (a.order ?? 0) - (b.order ?? 0);
+      });
+    });
+
     try {
-      await base44.entities.Banner.bulkUpdate(payload);
+      if (typeof base44.entities.Banner.bulkUpdate === 'function') {
+        await base44.entities.Banner.bulkUpdate(updates);
+      } else {
+        await Promise.all(
+          updates.map((u) => base44.entities.Banner.update(u.id, { order: u.order }))
+        );
+      }
     } catch (err) {
-      loadBanners();
+      console.error('Failed to save banner order:', err);
+      try {
+        await Promise.all(
+          updates.map((u) => base44.entities.Banner.update(u.id, { order: u.order }))
+        );
+      } catch (fallbackErr) {
+        console.error('Fallback banner order update failed:', fallbackErr);
+        loadBanners();
+      }
     }
   };
 
@@ -84,24 +114,32 @@ export default function AdminBanners() {
     persistOrder(byLocation);
   };
 
-  // Move a banner one step earlier / later within its own location.
+  // Move a banner one step earlier (-1) or later (+1) within its own location.
   const moveBanner = (banner, direction) => {
     const siblings = banners
       .filter((b) => b.location === banner.location)
-      .sort((a, b) => (a.order || 0) - (b.order || 0));
-    const from = siblings.findIndex((b) => b.id === banner.id);
+      .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+
+    const from = siblings.findIndex((b) => String(b.id) === String(banner.id));
     const to = from + direction;
     if (from < 0 || to < 0 || to >= siblings.length) return;
-    [siblings[from], siblings[to]] = [siblings[to], siblings[from]];
-    persistOrder({ [banner.location]: siblings });
+
+    const updatedSiblings = Array.from(siblings);
+    const [movedItem] = updatedSiblings.splice(from, 1);
+    updatedSiblings.splice(to, 0, movedItem);
+
+    persistOrder({ [banner.location]: updatedSiblings });
   };
 
   // Position of a banner inside its own location (1 = shows first).
   const positionOf = (banner) => {
     const siblings = banners
       .filter((b) => b.location === banner.location)
-      .sort((a, b) => (a.order || 0) - (b.order || 0));
-    return { position: siblings.findIndex((b) => b.id === banner.id), count: siblings.length };
+      .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+    return {
+      position: siblings.findIndex((b) => String(b.id) === String(banner.id)),
+      count: siblings.length,
+    };
   };
 
   const handleSave = async (data) => {
@@ -143,13 +181,13 @@ export default function AdminBanners() {
   const handleDuplicate = async (banner) => {
     try {
       const locationCount = banners.filter((b) => b.location === banner.location).length;
+      const { id: _removedId, ...rest } = banner;
       await base44.entities.Banner.create({
-        ...banner,
+        ...rest,
         name: `${banner.name} (Copy)`,
         order: locationCount,
         active: false,
       });
-      delete banner.id;
       loadBanners();
     } catch (err) {
       // handled silently
@@ -251,34 +289,34 @@ export default function AdminBanners() {
                 {filtered.map((banner, index) => {
                   const { position, count } = positionOf(banner);
                   return (
-                  <Draggable key={banner.id} draggableId={banner.id} index={index}>
-                    {(prov) => (
-                      <div
-                        ref={prov.innerRef}
-                        {...prov.draggableProps}
-                      >
-                        <BannerCard
-                          banner={banner}
-                          index={position}
-                          isFirst={position === 0}
-                          canMoveUp={position > 0}
-                          canMoveDown={position < count - 1}
-                          onMoveUp={() => moveBanner(banner, -1)}
-                          onMoveDown={() => moveBanner(banner, 1)}
-                          {...prov.dragHandleProps}
-                          onEdit={(b) => {
-                            setEditingBanner(b);
-                            setShowForm(true);
-                          }}
-                          onDelete={handleDelete}
-                          onDuplicate={handleDuplicate}
-                          onReplace={(b) => setReplaceBanner(b)}
-                          onToggleActive={handleToggleActive}
-                          onPreview={(b) => setPreviewBanner(b)}
-                        />
-                      </div>
-                    )}
-                  </Draggable>
+                    <Draggable key={banner.id} draggableId={String(banner.id)} index={index}>
+                      {(prov) => (
+                        <div
+                          ref={prov.innerRef}
+                          {...prov.draggableProps}
+                        >
+                          <BannerCard
+                            banner={banner}
+                            index={position}
+                            isFirst={position === 0}
+                            canMoveUp={position > 0}
+                            canMoveDown={position < count - 1}
+                            onMoveUp={() => moveBanner(banner, -1)}
+                            onMoveDown={() => moveBanner(banner, 1)}
+                            {...prov.dragHandleProps}
+                            onEdit={(b) => {
+                              setEditingBanner(b);
+                              setShowForm(true);
+                            }}
+                            onDelete={handleDelete}
+                            onDuplicate={handleDuplicate}
+                            onReplace={(b) => setReplaceBanner(b)}
+                            onToggleActive={handleToggleActive}
+                            onPreview={(b) => setPreviewBanner(b)}
+                          />
+                        </div>
+                      )}
+                    </Draggable>
                   );
                 })}
                 {provided.placeholder}
@@ -388,8 +426,8 @@ function PreviewModal({ banner, onClose }) {
                 )}
               </div>
             )}
-            </div>
-            <div className="flex gap-4 mt-3 text-[10px] text-muted-foreground">
+          </div>
+          <div className="flex gap-4 mt-3 text-[10px] text-muted-foreground">
             <span>Zoom: {banner.zoom || 1}x</span>
             <span>Position: {banner.pos_x || 50}% × {banner.pos_y || 50}%</span>
             <span>Mode: {banner.fit_mode || 'cover'}</span>
