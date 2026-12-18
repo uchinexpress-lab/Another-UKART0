@@ -128,7 +128,7 @@ export default function PackageDetail() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#F7F8FA] flex justify-center items-center p-8">
+      <div className="min-h-screen bg-[#F5F6F8] flex justify-center items-center p-8">
         <div className="w-7 h-7 border-[3px] border-gray-200 border-t-[#1B7A43] rounded-full animate-spin" />
       </div>
     );
@@ -136,7 +136,7 @@ export default function PackageDetail() {
 
   if (!pkg) {
     return (
-      <div className="min-h-screen bg-[#F7F8FA] p-8 text-center text-sm text-gray-500">
+      <div className="min-h-screen bg-[#F5F6F8] p-8 text-center text-sm text-gray-500">
         Package not found
       </div>
     );
@@ -298,88 +298,86 @@ export default function PackageDetail() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F7F8FA] pb-28">
-      {/* Single Hero Image Stage */}
-      <div className="relative bg-gradient-to-b from-[#EBF4EE] to-[#F4F7F5] px-4 pt-2 pb-6">
+    <div className="min-h-screen bg-[#F5F6F8] pb-24">
+      {/* Edge-to-Edge Product Photo */}
+      <div className="w-full bg-white border-b border-gray-100">
         <button
           type="button"
           onClick={() => currentHeroImage && setImageLightboxOpen(true)}
-          className="h-52 w-full flex items-center justify-center focus:outline-none"
+          className="w-full h-56 flex items-center justify-center bg-[#EEF3EF] focus:outline-none"
         >
           <Image
             src={currentHeroImage}
             alt={displayName}
-            className="w-full h-full object-contain drop-shadow-sm"
-            fittingType="contain"
+            className="w-full h-full object-cover"
+            fittingType="cover"
           />
         </button>
-      </div>
 
-      {/* Main Sheet Overlapping Hero */}
-      <div className="-mt-4 relative z-10 bg-white rounded-t-3xl px-4 pt-3.5 pb-3.5 shadow-[0_-4px_20px_rgba(15,61,36,0.04)]">
-        {/* Top Meta Row */}
-        <div className="flex items-center gap-2 mb-1">
-          <span className="bg-[#EBF6EF] text-[#1B7A43] text-[10px] font-bold px-2.5 py-0.5 rounded-full">
-            {pkg.badge || 'Foodstuff Bundle'}
-          </span>
-          {pkg.sold_count != null && (
-            <span className="text-[11px] font-semibold text-gray-500">
-              {Number(pkg.sold_count).toLocaleString()}+ sold
+        {/* Price + Deal Strip (Temu Style) */}
+        <div className="px-3.5 pt-2.5 pb-2">
+          <div className="flex items-baseline gap-2 flex-wrap">
+            <span className="text-[22px] font-black text-[#111827] tracking-tight leading-none">
+              ₦{totalPrice.toLocaleString()}
             </span>
-          )}
-          {pkg.delivery_time && (
-            <span className="flex items-center gap-1 text-[11px] text-gray-500 ml-auto font-medium">
-              <Clock className="w-3.5 h-3.5 text-[#1B7A43]" /> {pkg.delivery_time}
-            </span>
-          )}
-        </div>
-
-        {/* Title & Subtitle */}
-        <h1 className="text-[18px] font-extrabold text-gray-900 leading-tight tracking-tight">
-          {displayName}
-        </h1>
-        {pkg.description && (
-          <p className="text-xs text-gray-500 mt-0.5 line-clamp-2">
-            {pkg.description}
-          </p>
-        )}
-
-        {/* Price, Discount & Savings Row */}
-        <div className="flex items-center gap-2 mt-2 flex-wrap">
-          <span className="text-lg font-extrabold text-gray-900">
-            ₦{totalPrice.toLocaleString()}
-          </span>
-          {originalTotal > totalPrice && (
-            <span className="text-xs text-gray-400 line-through">
-              ₦{originalTotal.toLocaleString()}
-            </span>
-          )}
-          {discountPct > 0 && (
-            <span className="border border-[#1B7A43]/30 text-[#1B7A43] text-[10px] font-bold px-1.5 py-0.5 rounded-md">
-              {discountPct}% OFF
-            </span>
-          )}
-          {savings > 0 && (
-            <span className="ml-auto bg-[#EBF6EF] text-[#1B7A43] text-[10.5px] font-bold px-2 py-0.5 rounded-full">
-              Save ₦{savings.toLocaleString()}
-            </span>
-          )}
-        </div>
-
-        {/* Foodstuff Variant / Tier Swatches */}
-        {variants.length > 0 && (
-          <div className="mt-3 pt-2.5 border-t border-gray-100">
-            <div className="flex items-center justify-between mb-1.5">
-              <span className="text-[11px] font-bold text-gray-700">
-                Select foodstuff option:
+            {originalTotal > totalPrice && (
+              <span className="text-xs text-gray-400 line-through">
+                ₦{originalTotal.toLocaleString()}
               </span>
+            )}
+            {discountPct > 0 && (
+              <span className="border border-[#E8382C] text-[#E8382C] text-[10px] font-bold px-1.5 py-0.5 rounded-[4px] leading-none">
+                -{discountPct}%
+              </span>
+            )}
+            {savings > 0 && (
+              <span className="ml-auto bg-[#EBF6EF] text-[#1B7A43] text-[10.5px] font-extrabold px-2 py-0.5 rounded-[4px]">
+                Save ₦{savings.toLocaleString()}
+              </span>
+            )}
+          </div>
+
+          {/* Title & Subtitle */}
+          <div className="mt-1.5 flex items-start justify-between gap-2">
+            <h1 className="text-[15px] font-bold text-gray-900 leading-snug">
+              {displayName}
+            </h1>
+            {pkg.delivery_time && (
+              <span className="inline-flex items-center gap-1 text-[11px] text-gray-500 shrink-0 font-medium">
+                <Clock className="w-3 h-3 text-[#1B7A43]" /> {pkg.delivery_time}
+              </span>
+            )}
+          </div>
+          {pkg.description && (
+            <p className="text-xs text-gray-500 mt-0.5 leading-snug">
+              {pkg.description}
+            </p>
+          )}
+        </div>
+
+        {/* Single-Row Assurance Strip */}
+        <div className="px-3.5 py-2 bg-[#F4F9F6] border-t border-[#E1EFE6] flex items-center justify-between text-[11px] font-semibold text-[#1B7A43]">
+          <span className="inline-flex items-center gap-1">
+            <ShieldCheck className="w-3.5 h-3.5 shrink-0" /> Freshness check
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <Star className="w-3 h-3 fill-[#1B7A43] text-[#1B7A43] shrink-0" /> Verified buyers
+          </span>
+          <span>Safe delivery</span>
+        </div>
+
+        {/* Variant Selector (only when variants/sizes exist) */}
+        {variants.length > 0 && (
+          <div className="px-3.5 py-2.5 border-t border-gray-100">
+            <div className="flex items-center justify-between mb-1.5">
+              <span className="text-[11px] font-bold text-gray-700">Option</span>
               {chosenVariant?.label && (
                 <span className="text-[11px] font-bold text-[#1B7A43]">
                   {chosenVariant.label}
                 </span>
               )}
             </div>
-            <div className="flex gap-2 overflow-x-auto scrollbar-hide pb-0.5">
+            <div className="flex gap-2 overflow-x-auto scrollbar-hide">
               {variants.map((v, idx) => {
                 const isSelected = selectedVariantIndex === idx;
                 return (
@@ -389,29 +387,13 @@ export default function PackageDetail() {
                     onClick={() =>
                       setSelectedVariantIndex(isSelected ? null : idx)
                     }
-                    className={`shrink-0 flex items-center gap-2 px-2.5 py-1.5 rounded-xl border text-left transition-all ${
+                    className={`shrink-0 px-3 py-1.5 rounded-lg border text-xs font-bold transition-all ${
                       isSelected
-                        ? 'border-[#1B7A43] bg-[#EBF6EF]/60 ring-1 ring-[#1B7A43]'
-                        : 'border-gray-200 bg-white hover:border-gray-300'
+                        ? 'border-[#1B7A43] bg-[#EBF6EF] text-[#1B7A43]'
+                        : 'border-gray-200 bg-white text-gray-700'
                     }`}
                   >
-                    {(v.image || pkg.image) && (
-                      <img
-                        src={v.image || pkg.image}
-                        alt={v.label || `Option ${idx + 1}`}
-                        className="w-8 h-8 rounded-lg object-contain bg-[#F4F7F5]"
-                      />
-                    )}
-                    <div>
-                      <p className="text-[11px] font-bold text-gray-900 leading-tight">
-                        {v.label || `Option ${idx + 1}`}
-                      </p>
-                      {v.price != null && (
-                        <p className="text-[10px] font-semibold text-[#1B7A43]">
-                          ₦{Number(v.price).toLocaleString()}
-                        </p>
-                      )}
-                    </div>
+                    {v.label || `Option ${idx + 1}`}
                   </button>
                 );
               })}
@@ -419,115 +401,105 @@ export default function PackageDetail() {
           </div>
         )}
 
-        {/* Livestock Delivery Notice */}
+        {/* Livestock Fee Strip */}
         {isLivestock && (
-          <div className="mt-2.5 p-2.5 rounded-2xl bg-amber-50/80 border border-amber-200/70 flex items-center gap-2 text-xs text-amber-900 font-medium">
+          <div className="px-3.5 py-2 bg-amber-50 border-t border-amber-200/70 flex items-center gap-2 text-xs text-amber-900 font-medium">
             <Truck className="w-4 h-4 text-amber-700 shrink-0" />
             <span>
-              Dedicated Livestock Delivery Fee:{' '}
+              Livestock Delivery Fee:{' '}
               <strong>₦{livestockDeliveryFee.toLocaleString()}</strong>
             </span>
           </div>
         )}
-
-        {/* Compact Assurance Strip */}
-        <div className="mt-2.5 flex items-center justify-between gap-2 bg-[#F4F9F6] border border-[#DCEEE2] rounded-2xl px-3 py-2 text-[10.5px] font-semibold text-[#0F3D24]">
-          <span className="flex items-center gap-1">
-            <ShieldCheck className="w-3.5 h-3.5 text-[#1B7A43] shrink-0" /> Freshness check
-          </span>
-          <span>•</span>
-          <span className="flex items-center gap-1">
-            <Star className="w-3.5 h-3.5 fill-[#1B7A43] text-[#1B7A43] shrink-0" /> Verified buyers
-          </span>
-          <span>•</span>
-          <span>Safe delivery</span>
-        </div>
       </div>
 
-      {/* Included Items Card */}
+      {/* Included Items List */}
       {pkg.items?.length > 0 && (
-        <div className="px-4 mt-2.5">
-          <div className="bg-white rounded-2xl p-3.5 shadow-[0_2px_12px_rgba(15,61,36,0.03)]">
-            <div className="flex items-center justify-between mb-2">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-gray-400">
-                What&apos;s Included
-              </p>
-              <span className="text-[11px] font-bold text-[#1B7A43] bg-[#EBF6EF] px-2 py-0.5 rounded-full">
-                {itemCount} items
-              </span>
-            </div>
+        <div className="mt-2 bg-white border-y border-gray-100 px-3.5 py-3">
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-[11px] font-extrabold uppercase tracking-wider text-gray-500">
+              What&apos;s Included
+            </span>
+            <span className="text-[11px] font-bold text-[#1B7A43]">
+              {itemCount} items
+            </span>
+          </div>
 
-            <div className="divide-y divide-gray-100">
-              {visibleItems.map((item, i) => (
-                <div key={i} className="flex items-center justify-between py-1.5 first:pt-0.5 last:pb-0.5">
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <span className="w-4 h-4 rounded-full bg-[#EBF6EF] flex items-center justify-center shrink-0">
-                      <Check className="w-2.5 h-2.5 text-[#1B7A43]" strokeWidth={3} />
-                    </span>
-                    <span className="text-[13px] font-medium text-gray-800 truncate">
-                      {item.name}
-                    </span>
-                  </div>
-                  <span className="text-[11px] font-bold text-gray-600 bg-[#F4F6F5] px-2 py-0.5 rounded-md shrink-0 ml-2">
-                    {item.quantity}
+          <div className="divide-y divide-gray-100">
+            {visibleItems.map((item, i) => (
+              <div
+                key={i}
+                className="flex items-center justify-between py-2 first:pt-0.5 last:pb-0.5"
+              >
+                <div className="flex items-center gap-2 min-w-0">
+                  <Check
+                    className="w-3.5 h-3.5 text-[#1B7A43] shrink-0"
+                    strokeWidth={3}
+                  />
+                  <span className="text-[13px] font-medium text-gray-800 truncate">
+                    {item.name}
                   </span>
                 </div>
-              ))}
-            </div>
-
-            {pkg.items.length > 6 && (
-              <button
-                type="button"
-                onClick={() => setShowAllItems((v) => !v)}
-                className="w-full mt-2 py-1.5 rounded-xl text-xs font-bold text-[#1B7A43] bg-[#F4F7F5] hover:bg-[#EBF6EF] flex items-center justify-center gap-1 transition-colors"
-              >
-                {showAllItems ? 'Show fewer items' : `Show all ${pkg.items.length} items`}
-                <ChevronDown
-                  className={`w-3.5 h-3.5 transition-transform ${
-                    showAllItems ? 'rotate-180' : ''
-                  }`}
-                />
-              </button>
-            )}
+                <span className="text-[11px] font-bold text-gray-600 bg-[#F3F4F6] px-2 py-0.5 rounded shrink-0 ml-2">
+                  {item.quantity}
+                </span>
+              </div>
+            ))}
           </div>
+
+          {pkg.items.length > 6 && (
+            <button
+              type="button"
+              onClick={() => setShowAllItems((v) => !v)}
+              className="w-full mt-2 py-1.5 rounded-lg text-xs font-bold text-[#1B7A43] bg-[#F4F7F5] flex items-center justify-center gap-1"
+            >
+              {showAllItems ? 'Show fewer items' : `Show all ${pkg.items.length} items`}
+              <ChevronDown
+                className={`w-3.5 h-3.5 transition-transform ${
+                  showAllItems ? 'rotate-180' : ''
+                }`}
+              />
+            </button>
+          )}
         </div>
       )}
 
       {/* Optional Add-ons */}
       {pkg.addons?.length > 0 && (
-        <div className="px-4 mt-2.5">
-          <div className="bg-white rounded-2xl p-3.5 shadow-[0_2px_12px_rgba(15,61,36,0.03)]">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-gray-400 mb-2">
-              Suggested Add-ons
-            </p>
-            <div className="divide-y divide-gray-100">
-              {pkg.addons.map((addon, i) => (
-                <div key={i} className="flex items-center justify-between py-2 first:pt-0 last:pb-0">
-                  <div className="min-w-0">
-                    <p className="text-xs font-semibold text-gray-800 truncate">{addon.name}</p>
-                    <p className="text-[11px] font-bold text-[#1B7A43]">
-                      ₦{(addon.price ?? 0).toLocaleString()}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      addItem({
-                        id: `addon-${pkg.id}-${i}`,
-                        name: addon.name,
-                        price: addon.price ?? 0,
-                        image: pkg.image,
-                        unit: '1 pack',
-                      })
-                    }
-                    aria-label={`Add ${addon.name}`}
-                    className="w-7 h-7 rounded-full bg-[#1B7A43] text-white flex items-center justify-center shrink-0 active:scale-90 transition-transform"
-                  >
-                    <Plus className="w-3.5 h-3.5" strokeWidth={2.5} />
-                  </button>
+        <div className="mt-2 bg-white border-y border-gray-100 px-3.5 py-3">
+          <p className="text-[11px] font-extrabold uppercase tracking-wider text-gray-500 mb-2">
+            Add-ons
+          </p>
+          <div className="divide-y divide-gray-100">
+            {pkg.addons.map((addon, i) => (
+              <div
+                key={i}
+                className="flex items-center justify-between py-2 first:pt-0 last:pb-0"
+              >
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold text-gray-800 truncate">{addon.name}</p>
+                  <p className="text-[11px] font-bold text-[#1B7A43]">
+                    ₦{(addon.price ?? 0).toLocaleString()}
+                  </p>
                 </div>
-              ))}
-            </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    addItem({
+                      id: `addon-${pkg.id}-${i}`,
+                      name: addon.name,
+                      price: addon.price ?? 0,
+                      image: pkg.image,
+                      unit: '1 pack',
+                    })
+                  }
+                  aria-label={`Add ${addon.name}`}
+                  className="w-7 h-7 rounded-full bg-[#1B7A43] text-white flex items-center justify-center shrink-0 active:scale-90 transition-transform"
+                >
+                  <Plus className="w-3.5 h-3.5" strokeWidth={2.5} />
+                </button>
+              </div>
+            ))}
           </div>
         </div>
       )}
@@ -541,14 +513,14 @@ export default function PackageDetail() {
         />
       )}
 
-      {/* Permanent Sticky Bottom Action Bar (Temu style) */}
-      <div className="fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-gray-200/80 px-4 py-2.5 shadow-[0_-6px_20px_rgba(0,0,0,0.06)]">
-        <div className="max-w-md mx-auto flex items-center gap-2.5">
+      {/* Permanent Sticky Bottom Bar */}
+      <div className="fixed bottom-0 inset-x-0 z-40 bg-white border-t border-gray-200 px-3.5 py-2 shadow-[0_-4px_16px_rgba(0,0,0,0.06)]">
+        <div className="max-w-md mx-auto flex items-center gap-2">
           {isLivestock ? (
             <button
               type="button"
               onClick={handleBuyOnce}
-              className="w-full h-11 rounded-full bg-[#1B7A43] hover:bg-[#0F3D24] text-white text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-[0_4px_12px_rgba(27,122,67,0.25)] active:scale-98 transition-all"
+              className="w-full h-11 rounded-full bg-[#1B7A43] hover:bg-[#0F3D24] text-white text-xs font-extrabold flex items-center justify-center gap-1.5 active:scale-98 transition-all"
             >
               <ShoppingBag className="w-4 h-4" /> Order Now • ₦{totalPrice.toLocaleString()}
             </button>
@@ -570,7 +542,7 @@ export default function PackageDetail() {
               <button
                 type="button"
                 onClick={handleBuyOnce}
-                className="flex-1 h-11 rounded-full bg-[#1B7A43] hover:bg-[#0F3D24] text-white text-xs font-extrabold flex flex-col items-center justify-center leading-tight shadow-[0_4px_12px_rgba(27,122,67,0.25)] active:scale-98 transition-all px-2"
+                className="flex-1 h-11 rounded-full bg-[#1B7A43] hover:bg-[#0F3D24] text-white text-xs font-extrabold flex flex-col items-center justify-center leading-tight active:scale-98 transition-all px-2"
               >
                 <span className="flex items-center gap-1">
                   <ShoppingBag className="w-3.5 h-3.5 shrink-0" /> Order Now
@@ -606,7 +578,7 @@ export default function PackageDetail() {
         </div>
       )}
 
-      {/* Inline Pay Small-Small Slide-Up Drawer */}
+      {/* Pay Small-Small Modal */}
       {showPlanModal && (
         <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-0 sm:p-4">
           <form
