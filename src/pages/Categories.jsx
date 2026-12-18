@@ -1,7 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { base44 } from '@/api/base44Client';
 import { usePageContent } from '@/lib/usePageContent';
+import { rankDailyWithPopularity } from '@/lib/Merchandising';
 
 export default function Categories() {
   const navigate = useNavigate();
@@ -26,6 +27,16 @@ export default function Categories() {
     };
   }, []);
 
+  const rankedCategories = useMemo(
+    () =>
+      rankDailyWithPopularity(categories, {
+        scope: 'categories-page',
+        getId: (cat) => cat.id || cat.slug,
+        popularityWeight: 0,
+      }),
+    [categories]
+  );
+
   return (
     <div className="uk-page">
       {isSectionVisible('header', true) && (
@@ -35,10 +46,10 @@ export default function Categories() {
         </div>
       )}
       <div className="flex items-center justify-end mb-3">
-        <span className="uk-meta-chip">{categories.length} categories</span>
+        <span className="uk-meta-chip">{rankedCategories.length} categories</span>
       </div>
       <div className="grid grid-cols-3 gap-2.5">
-        {categories.map((cat) => {
+        {rankedCategories.map((cat) => {
           const slug =
             cat.slug ||
             cat.name
