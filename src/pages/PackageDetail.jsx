@@ -133,13 +133,12 @@ export default function PackageDetail() {
   const totalDays = Math.max(1, effectiveDays);
   const totalWeeks = Math.max(1, Math.ceil(totalDays / 7));
 
+  // Evenly split across the chosen duration (e.g. 2 weeks = half today, half in week 2)
   const suggestedFirstPayment = useMemo(() => {
     if (totalTarget <= 0) return 500;
-    const rawSlice =
-      frequency === 'weekly'
-        ? Math.ceil(totalTarget / totalWeeks)
-        : Math.ceil(totalTarget / totalDays);
-    return Math.min(Math.max(500, rawSlice), totalTarget);
+    const periods = frequency === 'weekly' ? totalWeeks : totalDays;
+    const evenShare = Math.floor(totalTarget / periods);
+    return Math.min(Math.max(500, evenShare), totalTarget);
   }, [totalTarget, frequency, totalWeeks, totalDays]);
 
   useEffect(() => {
@@ -164,7 +163,7 @@ export default function PackageDetail() {
   const splitAmount =
     remainingAfterFirst === 0
       ? 0
-      : Math.max(500, Math.ceil(remainingAfterFirst / splitCount));
+      : Math.max(1, Math.round(remainingAfterFirst / splitCount));
   const dailyDebitForPlan =
     remainingAfterFirst === 0
       ? 0
@@ -247,54 +246,61 @@ export default function PackageDetail() {
       toast({ title: 'Insufficient Grocery Wallet balance', variant: 'destructive' });
       return;
     }
+
     setSubmitting(true);
+    const depositAmt = safeFirstDeposit;
+    const lockUntil = new Date();
+    lockUntil.setDate(lockUntil.getDate() + effectiveDays);
+    const graceUntil = new Date();
+    graceUntil.setDate(graceUntil.getDate() + effectiveDays + 15);
+
+    const planPayload = {
+      user_id: user.id,
+      customer_email: user.email,
+      customer_name: user.full_name || 'Ukart Customer',
+      customer_phone: phone.trim(),
+      package_id: String(pkg.id),
+      package_name: pkg.name,
+      package_image: currentHeroImage || '',
+      size_label: chosenVariant?.label || '',
+      package_price: totalPrice,
+      delivery_zone: zone,
+      delivery_fee: deliveryFee,
+      total_target: totalTarget,
+      daily_debit_amount: dailyDebitForPlan,
+      auto_debit_enabled: autoDebit,
+      estimated_delivery_date: deliveryDate,
+      delivery_address: address.trim(),
+      landmark: landmark.trim(),
+      price_lock_until: lockUntil.toISOString(),
+      grace_until: graceUntil.toISOString(),
+    };
+
     try {
-      const depositAmt = safeFirstDeposit;
-      const lockUntil = new Date();
-      lockUntil.setDate(lockUntil.getDate() + effectiveDays);
-      const graceUntil = new Date();
-      graceUntil.setDate(graceUntil.getDate() + effectiveDays + 15);
-      const createdPlan = await base44.entities.StockUpPlan.create({
-        user_id: user.id,
-        customer_email: user.email,
-        customer_name: user.full_name || 'Ukart Customer',
-        customer_phone: phone.trim(),
-        package_id: String(pkg.id),
-        package_name: pkg.name,
-        package_image: currentHeroImage || '',
-        size_label: chosenVariant?.label || '',
-        package_price: totalPrice,
-        delivery_zone: zone,
-        delivery_fee: deliveryFee,
-        total_target: totalTarget,
-        amount_paid: useWalletForFirst ? depositAmt : 0,
-        daily_debit_amount: dailyDebitForPlan,
-        auto_debit_enabled: autoDebit,
-        estimated_delivery_date: deliveryDate,
-        delivery_address: address.trim(),
-        landmark: landmark.trim(),
-        price_lock_until: lockUntil.toISOString(),
-        grace_until: graceUntil.toISOString(),
-        status: 'active',
-      });
-      const planId = createdPlan?.id;
       if (useWalletForFirst) {
-        await base44.entities.User.update(user.id, {
-          wallet_balance: walletBalance - depositAmt,
+        const walletRes = await base44.functions.invoke('stock-up-wallet', {
+          action: 'pay_first_deposit',
+          amount: depositAmt,
+          planData: planPayload,
         });
+        if (!walletRes?.ok) {
+          throw new Error(walletRes?.error || 'Could not debit Grocery Wallet');
+        }
         if (depositAmt >= totalTarget) {
-          await base44.auth._supabase.rpc('run_daily_stock_up_autodebit');
+          await base44.auth._supabase.rpc('run_daily_stock_up_autodebit').catch(() => {});
         }
         toast({ title: 'Stock-Up Plan started & price locked!' });
+        setSubmitting(false);
         setShowPlanModal(false);
         navigate('/stock-up');
         return;
       }
+
       const initRes = await base44.functions.invoke('stock-up-wallet', {
         action: 'initialize',
         amount: depositAmt,
         email: user.email,
-        planId,
+        planData: planPayload,
         callbackUrl: `${window.location.origin}/stock-up`,
       });
       if (!initRes?.ok || !initRes?.access_code) {
@@ -309,6 +315,7 @@ export default function PackageDetail() {
           document.head.appendChild(s);
         });
       }
+
       const handler = window.PaystackPop.setup({
         key: PAYSTACK_PUBLIC_KEY,
         email: user.email,
@@ -317,21 +324,39 @@ export default function PackageDetail() {
         access_code: initRes.access_code,
         onClose: function () {
           setSubmitting(false);
-          setShowPlanModal(false);
-          navigate('/stock-up');
+          toast({ title: 'Payment cancelled. No plan was started.' });
         },
         callback: function (resp) {
           base44.functions
             .invoke('stock-up-wallet', {
               action: 'verify',
               reference: resp.reference || initRes.reference,
-              planId,
+              planData: planPayload,
             })
-            .catch(() => {})
-            .finally(() => {
+            .then(async (verifyRes) => {
+              if (!verifyRes?.ok) {
+                throw new Error(verifyRes?.error || 'Payment could not be verified');
+              }
+              if (!verifyRes?.plan_id) {
+                await base44.entities.StockUpPlan.create({
+                  ...planPayload,
+                  amount_paid: depositAmt,
+                  status: 'active',
+                });
+              }
               toast({ title: 'First deposit confirmed! Package price locked.' });
+              setSubmitting(false);
               setShowPlanModal(false);
               navigate('/stock-up');
+            })
+            .catch((err) => {
+              setSubmitting(false);
+              toast({
+                title: 'Verification failed',
+                description:
+                  err?.message || 'Please contact support with your payment reference.',
+                variant: 'destructive',
+              });
             });
         },
       });
