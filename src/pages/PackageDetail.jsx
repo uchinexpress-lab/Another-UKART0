@@ -40,8 +40,9 @@ export default function PackageDetail() {
   const [pkg, setPkg] = useState(null);
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [showAllItems, setShowAllItems] = useState(true);
+  const [showAllItems, setShowAllItems] = useState(false);
   const [selectedVariantIndex, setSelectedVariantIndex] = useState(null);
+  const [activeBannerIdx, setActiveBannerIdx] = useState(0);
   const [imageLightboxOpen, setImageLightboxOpen] = useState(false);
 
   const [showPlanModal, setShowPlanModal] = useState(false);
@@ -59,6 +60,8 @@ export default function PackageDetail() {
 
   useEffect(() => {
     setSelectedVariantIndex(null);
+    setActiveBannerIdx(0);
+    setShowAllItems(false);
     Promise.all([
       base44.entities.Package.get(id),
       base44.auth.me().catch(() => null),
@@ -87,6 +90,34 @@ export default function PackageDetail() {
 
   const chosenVariant =
     selectedVariantIndex != null ? variants[selectedVariantIndex] : null;
+
+  // Up to 3 banner images configured in Admin (banner_images or images), with fallback to pkg.image
+  const bannerImages = useMemo(() => {
+    if (!pkg) return [];
+    const rawList = Array.isArray(pkg.banner_images) && pkg.banner_images.length > 0
+      ? pkg.banner_images
+      : Array.isArray(pkg.images) && pkg.images.length > 0
+      ? pkg.images
+      : pkg.image
+      ? [pkg.image]
+      : [];
+    const cleaned = rawList
+      .map((item) => (typeof item === 'string' ? item : item?.url || ''))
+      .filter(Boolean)
+      .slice(0, 3);
+    if (chosenVariant?.image && !cleaned.includes(chosenVariant.image)) {
+      return [chosenVariant.image, ...cleaned].slice(0, 3);
+    }
+    return cleaned;
+  }, [pkg, chosenVariant]);
+
+  useEffect(() => {
+    if (bannerImages.length <= 1) return;
+    const timer = setInterval(() => {
+      setActiveBannerIdx((prev) => (prev + 1) % bannerImages.length);
+    }, 3500);
+    return () => clearInterval(timer);
+  }, [bannerImages]);
 
   const totalPrice =
     chosenVariant?.price ?? pkg?.total_price ?? pkg?.starting_price ?? 0;
@@ -149,15 +180,17 @@ export default function PackageDetail() {
   const isLivestock = pkg.group === 'livestock';
   const livestockDeliveryFee = Number(pkg.delivery_fee || 0);
   const originalTotal = chosenVariant?.original_price ?? pkg.original_total ?? 0;
-  const itemCount = pkg.item_count ?? pkg.items?.length ?? 0;
+  const allItems = pkg.items || [];
+  const itemCount = pkg.item_count ?? allItems.length;
   const savings = originalTotal - totalPrice;
   const discountPct =
     originalTotal > totalPrice && originalTotal > 0
       ? Math.round(((originalTotal - totalPrice) / originalTotal) * 100)
       : 0;
   const walletBalance = Number(user?.wallet_balance || 0);
-  const visibleItems = showAllItems ? pkg.items || [] : (pkg.items || []).slice(0, 6);
-  const currentHeroImage = chosenVariant?.image || pkg.image;
+  const visibleItems = showAllItems ? allItems : allItems.slice(0, 6);
+  const currentHeroImage =
+    bannerImages[activeBannerIdx] || chosenVariant?.image || pkg.image;
   const displayName = chosenVariant?.label
     ? `${pkg.name} — ${chosenVariant.label}`
     : pkg.name;
@@ -299,22 +332,40 @@ export default function PackageDetail() {
 
   return (
     <div className="min-h-screen bg-[#F5F6F8] pb-24">
-      {/* Edge-to-Edge Product Photo */}
+      {/* Banner Stage (Up to 3 Admin Banner Images) */}
       <div className="w-full bg-white border-b border-gray-100">
-        <button
-          type="button"
-          onClick={() => currentHeroImage && setImageLightboxOpen(true)}
-          className="w-full h-56 flex items-center justify-center bg-[#EEF3EF] focus:outline-none"
-        >
-          <Image
-            src={currentHeroImage}
-            alt={displayName}
-            className="w-full h-full object-cover"
-            fittingType="cover"
-          />
-        </button>
+        <div className="relative w-full h-56 bg-[#EEF3EF] overflow-hidden">
+          <button
+            type="button"
+            onClick={() => currentHeroImage && setImageLightboxOpen(true)}
+            className="w-full h-full flex items-center justify-center focus:outline-none"
+          >
+            <Image
+              src={currentHeroImage}
+              alt={displayName}
+              className="w-full h-full object-cover"
+              fittingType="cover"
+            />
+          </button>
 
-        {/* Price + Deal Strip (Temu Style) */}
+          {bannerImages.length > 1 && (
+            <div className="absolute bottom-2.5 inset-x-0 flex items-center justify-center gap-1.5 z-10">
+              {bannerImages.map((_, idx) => (
+                <button
+                  key={idx}
+                  type="button"
+                  onClick={() => setActiveBannerIdx(idx)}
+                  aria-label={`Banner ${idx + 1}`}
+                  className={`h-1.5 rounded-full transition-all ${
+                    activeBannerIdx === idx ? 'w-5 bg-white' : 'w-1.5 bg-white/60'
+                  }`}
+                />
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Price + Deal Strip */}
         <div className="px-3.5 pt-2.5 pb-2">
           <div className="flex items-baseline gap-2 flex-wrap">
             <span className="text-[22px] font-black text-[#111827] tracking-tight leading-none">
@@ -337,7 +388,6 @@ export default function PackageDetail() {
             )}
           </div>
 
-          {/* Title & Subtitle */}
           <div className="mt-1.5 flex items-start justify-between gap-2">
             <h1 className="text-[15px] font-bold text-gray-900 leading-snug">
               {displayName}
@@ -366,7 +416,7 @@ export default function PackageDetail() {
           <span>Safe delivery</span>
         </div>
 
-        {/* Variant Selector (only when variants/sizes exist) */}
+        {/* Variant Selector */}
         {variants.length > 0 && (
           <div className="px-3.5 py-2.5 border-t border-gray-100">
             <div className="flex items-center justify-between mb-1.5">
@@ -413,8 +463,8 @@ export default function PackageDetail() {
         )}
       </div>
 
-      {/* Included Items List */}
-      {pkg.items?.length > 0 && (
+      {/* Compact 2-Column Included Items Grid */}
+      {allItems.length > 0 && (
         <div className="mt-2 bg-white border-y border-gray-100 px-3.5 py-3">
           <div className="flex items-center justify-between mb-2">
             <span className="text-[11px] font-extrabold uppercase tracking-wider text-gray-500">
@@ -425,35 +475,37 @@ export default function PackageDetail() {
             </span>
           </div>
 
-          <div className="divide-y divide-gray-100">
+          <div className="grid grid-cols-2 gap-1.5">
             {visibleItems.map((item, i) => (
               <div
                 key={i}
-                className="flex items-center justify-between py-2 first:pt-0.5 last:pb-0.5"
+                className="flex items-center justify-between gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#F7F9F8] border border-gray-100 min-w-0"
               >
-                <div className="flex items-center gap-2 min-w-0">
+                <div className="flex items-center gap-1.5 min-w-0">
                   <Check
-                    className="w-3.5 h-3.5 text-[#1B7A43] shrink-0"
+                    className="w-3 h-3 text-[#1B7A43] shrink-0"
                     strokeWidth={3}
                   />
-                  <span className="text-[13px] font-medium text-gray-800 truncate">
+                  <span className="text-xs font-medium text-gray-800 truncate">
                     {item.name}
                   </span>
                 </div>
-                <span className="text-[11px] font-bold text-gray-600 bg-[#F3F4F6] px-2 py-0.5 rounded shrink-0 ml-2">
-                  {item.quantity}
-                </span>
+                {item.quantity && (
+                  <span className="text-[10px] font-bold text-gray-500 shrink-0">
+                    {item.quantity}
+                  </span>
+                )}
               </div>
             ))}
           </div>
 
-          {pkg.items.length > 6 && (
+          {allItems.length > 6 && (
             <button
               type="button"
               onClick={() => setShowAllItems((v) => !v)}
               className="w-full mt-2 py-1.5 rounded-lg text-xs font-bold text-[#1B7A43] bg-[#F4F7F5] flex items-center justify-center gap-1"
             >
-              {showAllItems ? 'Show fewer items' : `Show all ${pkg.items.length} items`}
+              {showAllItems ? 'Show less' : `See all ${allItems.length} items`}
               <ChevronDown
                 className={`w-3.5 h-3.5 transition-transform ${
                   showAllItems ? 'rotate-180' : ''
@@ -556,7 +608,7 @@ export default function PackageDetail() {
         </div>
       </div>
 
-      {/* Single Image Fullscreen Viewer */}
+      {/* Fullscreen Image Viewer */}
       {imageLightboxOpen && currentHeroImage && (
         <div
           className="fixed inset-0 z-[100] bg-black/95 flex items-center justify-center p-4"
