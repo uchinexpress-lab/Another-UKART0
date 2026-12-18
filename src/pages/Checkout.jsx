@@ -364,52 +364,44 @@ export default function Checkout() {
         };
       });
 
-      // 1. Wallet-only checkout (no Paystack needed)
+      // 1. Atomic 100% wallet-only checkout (wallet debit + order insert in one RPC)
       if (payableTotal <= 0 && walletApplied > 0) {
         const orderNumber = 'UK-' + Math.random().toString(36).substring(2, 8).toUpperCase();
 
-        const { data: spendRes, error: spendErr } = await base44.auth._supabase.rpc(
-          'spend_wallet_for_order',
+        const { data: walletOrderRes, error: walletOrderErr } = await base44.auth._supabase.rpc(
+          'create_wallet_order',
           {
             p_user_id: me.id,
             p_amount: walletApplied,
-            p_description: `Grocery order ${orderNumber}`,
-            p_reference: orderNumber,
+            p_order_number: orderNumber,
+            p_items: orderItems,
+            p_subtotal: total,
+            p_delivery_fee: deliveryFee,
+            p_service_fee: serviceFee,
+            p_discount: appliedDiscount,
+            p_voucher_code: voucher ? voucher.code : null,
+            p_total: grandTotal,
+            p_customer_name: name,
+            p_customer_email: validCustomerEmail,
+            p_customer_phone: phone,
+            p_alternate_phone: altPhone,
+            p_customer_address: address,
+            p_landmark: landmark,
+            p_delivery_zone: zone,
+            p_delivery_lat: coords.lat,
+            p_delivery_lng: coords.lng,
           }
         );
 
-        if (spendErr || !spendRes?.ok) {
-          throw new Error(spendRes?.error || spendErr?.message || 'Could not apply Grocery Wallet');
+        if (walletOrderErr || !walletOrderRes?.ok || !walletOrderRes?.orderId) {
+          throw new Error(
+            walletOrderRes?.error || walletOrderErr?.message || 'Could not place Grocery Wallet order'
+          );
         }
-
-        const createdOrder = await base44.entities.Order.create({
-          order_number: orderNumber,
-          user_id: me.id,
-          items: orderItems,
-          subtotal: total,
-          delivery_fee: deliveryFee,
-          service_fee: serviceFee,
-          discount: appliedDiscount,
-          wallet_applied: walletApplied,
-          voucher_code: voucher ? voucher.code : null,
-          total: grandTotal,
-          customer_name: name,
-          customer_email: validCustomerEmail,
-          customer_phone: phone,
-          alternate_phone: altPhone,
-          customer_address: address,
-          landmark,
-          delivery_zone: zone,
-          delivery_lat: coords.lat,
-          delivery_lng: coords.lng,
-          status: 'new',
-          payment_status: 'Paid',
-          created_date: new Date().toISOString(),
-        });
 
         clearCart();
         toast({ title: 'Order placed using your Ukart Grocery Wallet!' });
-        navigate(`/orders/${createdOrder.id}/payment-success`);
+        navigate(`/orders/${walletOrderRes.orderId}/payment-success`);
         return;
       }
 
