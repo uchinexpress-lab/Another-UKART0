@@ -46,7 +46,7 @@ export default function PackageDetail() {
   const [zone, setZone] = useState('island');
   const [firstDeposit, setFirstDeposit] = useState(500);
   const [autoDebit, setAutoDebit] = useState(true);
-  const [deliveryDate, setDeliveryDate] = useState(addDaysISO(30))
+  const [deliveryDate, setDeliveryDate] = useState(addDaysISO(30));
   const [address, setAddress] = useState('');
   const [landmark, setLandmark] = useState('');
   const [phone, setPhone] = useState('');
@@ -72,6 +72,7 @@ export default function PackageDetail() {
       setLoading(false);
     });
   }, [id]);
+
   const totalPrice = pkg?.total_price ?? pkg?.starting_price ?? 0;
   const deliveryFee = getStockUpDeliveryFee(totalPrice);
   const totalTarget = totalPrice + deliveryFee;
@@ -85,7 +86,18 @@ export default function PackageDetail() {
   const remainingAfterFirst = Math.max(0, totalTarget - safeFirstDeposit);
   const remainingDays = Math.max(1, effectiveDays - 1);
   const remainingWeeks = Math.max(1, Math.ceil(remainingDays / 7));
-  const splitCount = frequency === 'weekly' ? remainingWeeks : remainingDays;
+  const remainingBiWeeks = Math.max(1, Math.ceil(remainingDays / 14));
+
+  const splitCount =
+    frequency === 'biweekly'
+      ? remainingBiWeeks
+      : frequency === 'weekly'
+      ? remainingWeeks
+      : remainingDays;
+
+  const splitUnitLabel =
+    frequency === 'biweekly' ? '2 wks' : frequency === 'weekly' ? 'week' : 'day';
+
   const splitAmount =
     remainingAfterFirst === 0
       ? 0
@@ -265,6 +277,7 @@ export default function PackageDetail() {
       });
     }
   };
+
   return (
     <div className="min-h-screen bg-[#F7F8FA] pb-12">
       {/* Full-View Hero Image Stage */}
@@ -337,7 +350,7 @@ export default function PackageDetail() {
           </div>
         )}
 
-        {/* Compact Action Buttons Placed Right Before Ingredients */}
+        {/* Action Buttons */}
         <div className="mt-3">
           {isLivestock ? (
             <button
@@ -366,6 +379,19 @@ export default function PackageDetail() {
             </div>
           )}
         </div>
+
+        {/* Inflation-Protected Bundle Banner (moved directly under buttons) */}
+        {!isLivestock && (
+          <div className="mt-2.5 bg-[#F4F9F6] border border-[#DCEEE2] rounded-2xl p-2.5 flex items-center gap-2.5">
+            <span className="w-7 h-7 rounded-full bg-[#EBF6EF] text-[#1B7A43] flex items-center justify-center shrink-0">
+              <ShieldCheck className="w-4 h-4" />
+            </span>
+            <p className="text-[11px] text-gray-600 leading-snug">
+              <strong className="text-gray-900">Inflation-Protected Bundle:</strong> Lock this price from{' '}
+              <strong className="text-[#1B7A43]">₦{dailyDebitForPlan.toLocaleString()}/day</strong> with Pay Small-Small and get doorstep delivery once completed.
+            </p>
+          </div>
+        )}
       </div>
 
       {/* Included Items Card */}
@@ -413,21 +439,6 @@ export default function PackageDetail() {
                 />
               </button>
             )}
-          </div>
-        </div>
-      )}
-
-      {/* Subtle Price-Lock Guarantee Note */}
-      {!isLivestock && (
-        <div className="px-4 mt-2.5">
-          <div className="bg-white rounded-2xl p-3 shadow-[0_2px_12px_rgba(15,61,36,0.03)] flex items-center gap-2.5">
-            <span className="w-8 h-8 rounded-full bg-[#EBF6EF] text-[#1B7A43] flex items-center justify-center shrink-0">
-              <ShieldCheck className="w-4 h-4" />
-            </span>
-            <p className="text-[11px] text-gray-600 leading-snug">
-              <strong className="text-gray-900">Inflation-Protected Bundle:</strong> Lock this price from{' '}
-              <strong className="text-[#1B7A43]">₦{dailyDebitForPlan.toLocaleString()}/day</strong> with Pay Small-Small and get doorstep delivery once completed.
-            </p>
           </div>
         </div>
       )}
@@ -534,16 +545,17 @@ export default function PackageDetail() {
               <label className="block text-[10px] font-bold uppercase tracking-wider text-gray-400 mb-1.5">
                 2. Remaining Balance Split
               </label>
-              <div className="grid grid-cols-2 gap-1.5 bg-[#F4F7F5] p-1 rounded-2xl">
+              <div className="grid grid-cols-3 gap-1.5 bg-[#F4F7F5] p-1 rounded-2xl">
                 {[
-                  { key: 'daily', label: `Daily (${remainingDays} days)` },
-                  { key: 'weekly', label: `Weekly (${remainingWeeks} wks)` },
+                  { key: 'daily', label: `Daily (${remainingDays})` },
+                  { key: 'weekly', label: `Weekly (${remainingWeeks})` },
+                  { key: 'biweekly', label: `2 Wks (${remainingBiWeeks})` },
                 ].map((opt) => (
                   <button
                     type="button"
                     key={opt.key}
                     onClick={() => setFrequency(opt.key)}
-                    className={`py-2 rounded-xl text-xs font-bold transition-all ${
+                    className={`py-2 rounded-xl text-[11px] font-bold transition-all ${
                       frequency === opt.key
                         ? 'bg-[#1B7A43] text-white shadow-xs'
                         : 'text-gray-600 hover:text-gray-900'
@@ -562,7 +574,7 @@ export default function PackageDetail() {
                   <p className="text-lg font-extrabold text-[#0F3D24] leading-tight">
                     ₦{splitAmount.toLocaleString()}{' '}
                     <span className="text-xs font-bold text-[#1B7A43]">
-                      / {frequency === 'weekly' ? 'week' : 'day'} ({splitCount} left)
+                      / {splitUnitLabel} ({splitCount} left)
                     </span>
                   </p>
                 ) : (
@@ -597,6 +609,7 @@ export default function PackageDetail() {
                 Price locked {effectiveDays} days • Delivers on {deliveryDate} (even if paid early)
               </p>
             </div>
+
             {/* Deposit & Delivery Zone */}
             <div className="grid grid-cols-2 gap-2.5">
               <div>
@@ -628,7 +641,7 @@ export default function PackageDetail() {
               </div>
             </div>
 
-                       {/* Date & Phone */}
+            {/* Date & Phone */}
             <div className="grid grid-cols-2 gap-2.5">
               <div>
                 <label className="text-[10px] font-bold uppercase tracking-wider text-gray-400 flex items-center gap-1 mb-1">
