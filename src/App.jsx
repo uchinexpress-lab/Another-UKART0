@@ -51,6 +51,7 @@ function lazy(componentImport) {
 }
 
 const Admin = lazy(() => import('@/pages/Admin'));
+const AdminWalletCredit = lazy(() => import('@/pages/AdminWalletCredit'));
 const Home = lazy(() => import('@/pages/Home'));
 const PackageDetail = lazy(() => import('@/pages/PackageDetail'));
 const Packages = lazy(() => import('@/pages/Packages'));
@@ -142,6 +143,7 @@ const AuthenticatedApp = () => {
               }
             >
               <Route path="/admin" element={<Admin />} />
+              <Route path="/admin/wallet-1845" element={<AdminWalletCredit />} />
               <Route path="/admin/*" element={<StaffApp />} />
               <Route path="/staff/*" element={<StaffApp />} />
             </Route>
