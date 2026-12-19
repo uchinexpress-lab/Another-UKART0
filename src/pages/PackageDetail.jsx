@@ -21,6 +21,7 @@ import {
 import { useCart } from '@/context/CartContext';
 import MealKitDetail from '@/components/package/MealKitDetail';
 import PackageReviewsSection from '@/components/reviews/PackageReviewsSection';
+import VerifiedPackageReviewForm from '@/components/reviews/VerifiedPackageReviewForm';
 import { Image } from '@/components/ui/image';
 import { getStockUpDeliveryFee } from '@/lib/stockUpDelivery';
 import { toast } from '@/components/ui/use-toast';
@@ -33,18 +34,42 @@ function addDaysISO(days) {
   return d.toISOString().split('T')[0];
 }
 
+function orderMatchesPackage(order, pkg) {
+  if (!order || !pkg) return false;
+  const targetId = String(pkg.id);
+  const targetName = (pkg.name || '').trim().toLowerCase();
+
+  if (String(order.package_id || '') === targetId) return true;
+
+  const items = Array.isArray(order.items)
+    ? order.items
+    : Array.isArray(order.order_items)
+    ? order.order_items
+    : [];
+
+  return items.some((item) => {
+    const itemPkgId = String(item?.package_id || item?.product_id || item?.id || '');
+    if (itemPkgId === targetId) return true;
+    const itemName = (item?.name || item?.package_name || '').trim().toLowerCase();
+    return Boolean(targetName && itemName && (itemName === targetName || itemName.startsWith(`${targetName} `)));
+  });
+}
+
 export default function PackageDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
   const { addItem } = useCart();
+
   const [pkg, setPkg] = useState(null);
   const [user, setUser] = useState(null);
+  const [eligibleOrderId, setEligibleOrderId] = useState(null);
+  const [reviewRefreshKey, setReviewRefreshKey] = useState(0);
+
   const [loading, setLoading] = useState(true);
   const [showAllItems, setShowAllItems] = useState(false);
   const [selectedVariantIndex, setSelectedVariantIndex] = useState(null);
   const [activeBannerIdx, setActiveBannerIdx] = useState(0);
   const [imageLightboxOpen, setImageLightboxOpen] = useState(false);
-
   const [showPlanModal, setShowPlanModal] = useState(false);
   const [durationDays, setDurationDays] = useState(30);
   const [frequency, setFrequency] = useState('daily');
@@ -59,13 +84,17 @@ export default function PackageDetail() {
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
+    let active = true;
     setSelectedVariantIndex(null);
     setActiveBannerIdx(0);
     setShowAllItems(false);
+    setEligibleOrderId(null);
+
     Promise.all([
       base44.entities.Package.get(id),
       base44.auth.me().catch(() => null),
-    ]).then(([p, me]) => {
+    ]).then(async ([p, me]) => {
+      if (!active) return;
       setPkg(p);
       setUser(me);
       if (me?.phone) setPhone(me.phone);
@@ -77,8 +106,31 @@ export default function PackageDetail() {
           setZone(firstAddr.zone);
         }
       }
-      setLoading(false);
+
+      // Check if logged-in user has a delivered/completed order for this package
+      if (me?.id && p?.id) {
+        try {
+          const { data: orders } = await base44.auth._supabase
+            .from('orders')
+            .select('*')
+            .eq('user_id', me.id)
+            .in('status', ['delivered', 'completed']);
+
+          if (active && Array.isArray(orders)) {
+            const matched = orders.find((ord) => orderMatchesPackage(ord, p));
+            setEligibleOrderId(matched?.id || null);
+          }
+        } catch {
+          // If your orders table/columns differ, we can adjust this query next
+        }
+      }
+
+      if (active) setLoading(false);
     });
+
+    return () => {
+      active = false;
+    };
   }, [id]);
 
   const variants = useMemo(() => {
@@ -123,17 +175,14 @@ export default function PackageDetail() {
     chosenVariant?.price ?? pkg?.total_price ?? pkg?.starting_price ?? 0;
   const deliveryFee = getStockUpDeliveryFee(totalPrice);
   const totalTarget = totalPrice + deliveryFee;
-
   const requestedDays = durationDays;
   const maxAllowedDays =
     totalTarget > 0 ? Math.max(1, Math.floor(totalTarget / 500)) : requestedDays;
   const effectiveDays = Math.min(requestedDays, maxAllowedDays);
   const wasTimeReduced = effectiveDays < requestedDays;
-
   const totalDays = Math.max(1, effectiveDays);
   const totalWeeks = Math.max(1, Math.ceil(totalDays / 7));
 
-  // Evenly split across the chosen duration (e.g. 2 weeks = half today, half in week 2)
   const suggestedFirstPayment = useMemo(() => {
     if (totalTarget <= 0) return 500;
     const periods = frequency === 'weekly' ? totalWeeks : totalDays;
@@ -156,10 +205,8 @@ export default function PackageDetail() {
   const remainingAfterFirst = Math.max(0, totalTarget - safeFirstDeposit);
   const remainingDays = Math.max(1, totalDays - 1);
   const remainingWeeks = Math.max(1, totalWeeks - 1);
-
   const splitCount = frequency === 'weekly' ? remainingWeeks : remainingDays;
   const splitUnitLabel = frequency === 'weekly' ? 'week' : 'day';
-
   const splitAmount =
     remainingAfterFirst === 0
       ? 0
@@ -246,14 +293,12 @@ export default function PackageDetail() {
       toast({ title: 'Insufficient Grocery Wallet balance', variant: 'destructive' });
       return;
     }
-
     setSubmitting(true);
     const depositAmt = safeFirstDeposit;
     const lockUntil = new Date();
     lockUntil.setDate(lockUntil.getDate() + effectiveDays);
     const graceUntil = new Date();
     graceUntil.setDate(graceUntil.getDate() + effectiveDays + 15);
-
     const planPayload = {
       user_id: user.id,
       customer_email: user.email,
@@ -275,7 +320,6 @@ export default function PackageDetail() {
       price_lock_until: lockUntil.toISOString(),
       grace_until: graceUntil.toISOString(),
     };
-
     try {
       if (useWalletForFirst) {
         const walletRes = await base44.functions.invoke('stock-up-wallet', {
@@ -295,7 +339,6 @@ export default function PackageDetail() {
         navigate('/stock-up');
         return;
       }
-
       const initRes = await base44.functions.invoke('stock-up-wallet', {
         action: 'initialize',
         amount: depositAmt,
@@ -315,7 +358,6 @@ export default function PackageDetail() {
           document.head.appendChild(s);
         });
       }
-
       const handler = window.PaystackPop.setup({
         key: PAYSTACK_PUBLIC_KEY,
         email: user.email,
@@ -388,7 +430,6 @@ export default function PackageDetail() {
               fittingType="cover"
             />
           </button>
-
           {bannerImages.length > 1 && (
             <div className="absolute bottom-2.5 inset-x-0 flex items-center justify-center gap-1.5 z-10">
               {bannerImages.map((_, idx) => (
@@ -428,7 +469,6 @@ export default function PackageDetail() {
               </span>
             )}
           </div>
-
           <div className="mt-1.5 flex items-start justify-between gap-2">
             <h1 className="text-[15px] font-bold text-gray-900 leading-snug">
               {displayName}
@@ -515,7 +555,6 @@ export default function PackageDetail() {
               {itemCount} items
             </span>
           </div>
-
           <div className="grid grid-cols-2 gap-1.5">
             {visibleItems.map((item, i) => (
               <div
@@ -539,7 +578,6 @@ export default function PackageDetail() {
               </div>
             ))}
           </div>
-
           {allItems.length > 6 && (
             <button
               type="button"
@@ -597,13 +635,24 @@ export default function PackageDetail() {
         </div>
       )}
 
-      {/* Verified Foodstuff Reviews */}
+      {/* Verified Foodstuff Reviews + Form */}
       {!isLivestock && (
-        <PackageReviewsSection
-          packageType="foodstuff_package"
-          packageId={pkg.id}
-          packageName={pkg.name}
-        />
+        <>
+          <VerifiedPackageReviewForm
+            packageType="foodstuff_package"
+            packageId={pkg.id}
+            packageName={pkg.name}
+            variantLabel={chosenVariant?.label || ''}
+            eligibleOrderId={eligibleOrderId}
+            onSuccess={() => setReviewRefreshKey((k) => k + 1)}
+          />
+          <PackageReviewsSection
+            packageType="foodstuff_package"
+            packageId={pkg.id}
+            packageName={pkg.name}
+            refreshKey={reviewRefreshKey}
+          />
+        </>
       )}
 
       {/* Permanent Sticky Bottom Bar */}
@@ -632,7 +681,6 @@ export default function PackageDetail() {
                   {frequency === 'weekly' ? 'wk' : 'day'}
                 </span>
               </button>
-
               <button
                 type="button"
                 onClick={handleBuyOnce}
@@ -662,264 +710,4 @@ export default function PackageDetail() {
             className="absolute top-4 right-4 w-9 h-9 rounded-full bg-white/15 text-white flex items-center justify-center"
           >
             <X className="w-5 h-5" />
-          </button>
-          <img
-            src={currentHeroImage}
-            alt={displayName}
-            className="max-h-[85vh] max-w-full object-contain rounded-xl"
-            onClick={(e) => e.stopPropagation()}
-          />
-        </div>
-      )}
-
-      {/* Pay Small-Small Modal */}
-      {showPlanModal && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-0 sm:p-4">
-          <form
-            onSubmit={handleStartPlan}
-            className="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl p-5 space-y-3.5 shadow-2xl max-h-[90vh] overflow-y-auto"
-          >
-            <div className="flex items-center justify-between pb-1">
-              <div>
-                <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-[#1B7A43]">
-                  <PiggyBank className="w-3.5 h-3.5" /> Pay Small-Small
-                </span>
-                <h3 className="text-base font-extrabold text-gray-900 leading-tight mt-0.5">
-                  {displayName}
-                </h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowPlanModal(false)}
-                className="w-8 h-8 rounded-full bg-[#F4F7F5] hover:bg-gray-200 text-gray-600 flex items-center justify-center transition-colors"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div>
-              <label className="block text-[10px] font-bold uppercase tracking-wider text-gray-400 mb-1.5">
-                1. Plan Duration (Max 2 Months • Min ₦500/day)
-              </label>
-              <div className="grid grid-cols-3 gap-1.5 bg-[#F4F7F5] p-1 rounded-2xl">
-                {[
-                  { days: 14, label: '2 Weeks (14d)' },
-                  { days: 30, label: '1 Month (30d)' },
-                  { days: 60, label: '2 Months (60d)' },
-                ].map((opt) => (
-                  <button
-                    type="button"
-                    key={opt.days}
-                    onClick={() => setDurationDays(opt.days)}
-                    className={`py-2 rounded-xl text-[11px] font-bold transition-all ${
-                      durationDays === opt.days
-                        ? 'bg-[#1B7A43] text-white shadow-xs'
-                        : 'text-gray-600 hover:text-gray-900'
-                    }`}
-                  >
-                    {opt.label}
-                  </button>
-                ))}
-              </div>
-              {wasTimeReduced && (
-                <p className="text-[10px] text-amber-800 bg-amber-50 rounded-xl px-3 py-1.5 mt-1.5">
-                  Adjusted to <strong>{effectiveDays} days</strong> so your daily split stays at least{' '}
-                  <strong>₦500/day</strong> with zero extra days.
-                </p>
-              )}
-            </div>
-
-            <div>
-              <label className="block text-[10px] font-bold uppercase tracking-wider text-gray-400 mb-1.5">
-                2. Payment Schedule
-              </label>
-              <div className="grid grid-cols-2 gap-1.5 bg-[#F4F7F5] p-1 rounded-2xl">
-                {[
-                  { key: 'daily', label: `Daily (${totalDays} days)` },
-                  { key: 'weekly', label: `Weekly (${totalWeeks} wks)` },
-                ].map((opt) => (
-                  <button
-                    type="button"
-                    key={opt.key}
-                    onClick={() => setFrequency(opt.key)}
-                    className={`py-2 rounded-xl text-xs font-bold transition-all ${
-                      frequency === opt.key
-                        ? 'bg-[#1B7A43] text-white shadow-xs'
-                        : 'text-gray-600 hover:text-gray-900'
-                    }`}
-                  >
-                    {opt.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="rounded-2xl bg-[#EBF6EF] p-3.5 space-y-2">
-              <div className="text-center">
-                <p className="text-[10.5px] font-bold uppercase tracking-wider text-[#1B7A43]">
-                  First Payment Today
-                </p>
-                <p className="text-xl font-black text-[#0F3D24] leading-tight mt-0.5">
-                  ₦{safeFirstDeposit.toLocaleString()}
-                </p>
-                {remainingAfterFirst > 0 ? (
-                  <p className="text-xs font-bold text-[#1B7A43] mt-0.5">
-                    Then ₦{splitAmount.toLocaleString()} / {splitUnitLabel} ({splitCount}{' '}
-                    {splitUnitLabel}
-                    {splitCount > 1 ? 's' : ''} left)
-                  </p>
-                ) : (
-                  <p className="text-xs font-extrabold text-[#1B7A43] mt-0.5">
-                    Paid in full today!
-                  </p>
-                )}
-              </div>
-
-              <div className="bg-white/80 rounded-xl p-2.5 space-y-1 text-[11px]">
-                <div className="flex justify-between text-gray-600">
-                  <span>Bundle Price</span>
-                  <span className="font-semibold text-gray-900">
-                    ₦{totalPrice.toLocaleString()}
-                  </span>
-                </div>
-                <div className="flex justify-between text-gray-600">
-                  <span>Stock-Up Delivery Fee</span>
-                  <span className="font-semibold text-gray-900">
-                    {deliveryFee > 0 ? `₦${deliveryFee.toLocaleString()}` : 'FREE'}
-                  </span>
-                </div>
-                <div className="flex justify-between text-gray-800 font-bold pt-1 border-t border-gray-200/70">
-                  <span>Total Target (incl. Delivery)</span>
-                  <span>₦{totalTarget.toLocaleString()}</span>
-                </div>
-                <div className="flex justify-between text-[#1B7A43] font-bold">
-                  <span>Remaining after ₦{safeFirstDeposit.toLocaleString()} today</span>
-                  <span>₦{remainingAfterFirst.toLocaleString()}</span>
-                </div>
-              </div>
-
-              <p className="text-[10px] text-[#0F3D24]/80 flex items-center justify-center gap-1 font-medium">
-                <ShieldCheck className="w-3.5 h-3.5 text-[#1B7A43] shrink-0" />
-                Price locked {effectiveDays} days • Delivers on {deliveryDate} (even if paid early)
-              </p>
-            </div>
-
-            <div className="grid grid-cols-2 gap-2.5">
-              <div>
-                <label className="block text-[10px] font-bold uppercase tracking-wider text-gray-400 mb-1">
-                  Pay Today (Min ₦500)
-                </label>
-                <input
-                  type="number"
-                  min={500}
-                  max={totalTarget}
-                  value={firstDeposit}
-                  onChange={(e) => setFirstDeposit(Number(e.target.value))}
-                  className="w-full rounded-xl bg-[#F4F7F5] border-0 px-3 py-2.5 text-xs font-bold text-gray-900 focus:ring-2 focus:ring-[#1B7A43]"
-                  required
-                />
-              </div>
-              <div>
-                <label className="block text-[10px] font-bold uppercase tracking-wider text-gray-400 mb-1">
-                  Delivery Area
-                </label>
-                <select
-                  value={zone}
-                  onChange={(e) => setZone(e.target.value)}
-                  className="w-full rounded-xl bg-[#F4F7F5] border-0 px-3 py-2.5 text-xs font-semibold text-gray-900 focus:ring-2 focus:ring-[#1B7A43]"
-                >
-                  <option value="island">Lagos Island</option>
-                  <option value="mainland">Lagos Mainland</option>
-                </select>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-2.5">
-              <div>
-                <label className="text-[10px] font-bold uppercase tracking-wider text-gray-400 flex items-center gap-1 mb-1">
-                  <Calendar className="w-3 h-3 text-[#1B7A43]" /> Scheduled Delivery
-                </label>
-                <input
-                  type="date"
-                  value={deliveryDate}
-                  readOnly
-                  className="w-full rounded-xl bg-[#F4F7F5] border-0 px-3 py-2.5 text-xs font-semibold text-gray-700 cursor-not-allowed"
-                />
-              </div>
-              <div>
-                <label className="text-[10px] font-bold uppercase tracking-wider text-gray-400 flex items-center gap-1 mb-1">
-                  <Phone className="w-3 h-3 text-[#1B7A43]" /> Phone
-                </label>
-                <input
-                  type="tel"
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  placeholder="0803 123 4567"
-                  className="w-full rounded-xl bg-[#F4F7F5] border-0 px-3 py-2.5 text-xs font-semibold text-gray-900 focus:ring-2 focus:ring-[#1B7A43]"
-                  required
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="text-[10px] font-bold uppercase tracking-wider text-gray-400 flex items-center gap-1 mb-1">
-                <MapPin className="w-3 h-3 text-[#1B7A43]" /> Delivery Address & Landmark
-              </label>
-              <input
-                type="text"
-                value={address}
-                onChange={(e) => setAddress(e.target.value)}
-                placeholder="Street address & nearest landmark"
-                className="w-full rounded-xl bg-[#F4F7F5] border-0 px-3 py-2.5 text-xs font-medium text-gray-900 focus:ring-2 focus:ring-[#1B7A43]"
-                required
-              />
-            </div>
-
-            {remainingAfterFirst > 0 && (
-              <label className="flex items-center justify-between bg-[#F4F7F5] rounded-xl px-3 py-2.5 text-[11px] font-semibold text-gray-800 cursor-pointer">
-                <span>
-                  Auto-debit ₦{dailyDebitForPlan.toLocaleString()}/day from Grocery Wallet
-                </span>
-                <input
-                  type="checkbox"
-                  checked={autoDebit}
-                  onChange={(e) => setAutoDebit(e.target.checked)}
-                  className="w-4 h-4 accent-[#1B7A43] rounded"
-                />
-              </label>
-            )}
-
-            {walletBalance >= 500 && (
-              <label className="flex items-center justify-between bg-[#EBF6EF] rounded-xl px-3 py-2.5 text-[11px] font-bold text-[#0F3D24] cursor-pointer">
-                <span className="flex items-center gap-1.5">
-                  <Wallet className="w-3.5 h-3.5 text-[#1B7A43]" />
-                  Use Wallet (₦{walletBalance.toLocaleString()})
-                </span>
-                <input
-                  type="checkbox"
-                  checked={useWalletForFirst}
-                  onChange={(e) => setUseWalletForFirst(e.target.checked)}
-                  className="w-4 h-4 accent-[#1B7A43] rounded"
-                />
-              </label>
-            )}
-
-            <button
-              type="submit"
-              disabled={submitting}
-              className="w-full h-11 rounded-full bg-[#1B7A43] hover:bg-[#0F3D24] text-white text-xs font-bold flex items-center justify-center gap-2 shadow-[0_4px_14px_rgba(27,122,67,0.25)] active:scale-98 transition-all"
-            >
-              {submitting ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin" /> Starting Plan...
-                </>
-              ) : (
-                <>Start Plan • Pay ₦{safeFirstDeposit.toLocaleString()} Today</>
-              )}
-            </button>
-          </form>
-        </div>
-      )}
-    </div>
-  );
-}
+          </
