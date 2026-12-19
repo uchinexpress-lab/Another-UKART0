@@ -4,7 +4,7 @@ import { ArrowRight, MessageCircle } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 import { BANNER_LOCATIONS } from '@/lib/bannerConfig';
 
-const WHATSAPP_NUMBER = '234906738517';
+const WHATSAPP_NUMBER = '2349067384517';
 const WHATSAPP_DISPLAY = '+234 906 738 4517';
 const WHATSAPP_TEXT = encodeURIComponent(
   'Hi Ukart! I would like to place an order or make an inquiry.'
@@ -118,7 +118,7 @@ function WhatsAppMarquee() {
         href={WHATSAPP_URL}
         target="_blank"
         rel="noopener noreferrer"
-        className="mt-2 flex items-center gap-2 bg-[#E8F5E9] border border-[#2E7D32]/20 text-[#1B5E20] rounded-full px-3 py-1.5 overflow-hidden"
+        className="mt-2 flex items-center gap-2 text-[#1B5E20] py-1 overflow-hidden"
       >
         <MessageCircle className="w-3.5 h-3.5 flex-shrink-0 text-[#2E7D32]" />
         <div className="overflow-hidden flex-1">
@@ -144,7 +144,6 @@ export default function BannerSlider({
 }) {
   const [banners, setBanners] = useState([]);
   const [loading, setLoading] = useState(true);
-  // Start at index 1 because index 0 is the cloned last banner
   const [trackIndex, setTrackIndex] = useState(1);
   const [animate, setAnimate] = useState(true);
   const navigate = useNavigate();
@@ -175,12 +174,10 @@ export default function BannerSlider({
     ? [banners[banners.length - 1], ...banners, banners[0]]
     : banners;
 
-  // Real active dot index (0 .. banners.length - 1)
   const activeDot = hasMultiple
     ? (trackIndex - 1 + banners.length) % banners.length
     : 0;
 
-  // Auto-slide
   useEffect(() => {
     if (!hasMultiple) return;
     const first = banners[0];
@@ -193,7 +190,6 @@ export default function BannerSlider({
     return () => clearInterval(timer);
   }, [banners, hasMultiple, trackIndex]);
 
-  // Snap invisibly when reaching cloned edge slides
   const handleTransitionEnd = () => {
     if (!hasMultiple) return;
     if (trackIndex === 0) {
@@ -205,7 +201,6 @@ export default function BannerSlider({
     }
   };
 
-  // Re-enable animation on the next frame after an invisible snap
   useEffect(() => {
     if (!animate) {
       const id = requestAnimationFrame(() => setAnimate(true));
