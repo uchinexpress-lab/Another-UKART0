@@ -59,7 +59,14 @@ function getOrderClassification(order) {
 
   const hasMealKit = items.some((it) => {
     const meta = `${it?.type || ''} ${it?.category || ''} ${it?.name || ''} ${it?.unit || ''}`.toLowerCase();
-    return Boolean(it?.meal_kit_id || it?.mealKitId || meta.includes('meal kit') || meta.includes('mealkit'));
+    return Boolean(
+      it?.meal_kit_id ||
+        it?.mealKitId ||
+        it?.type === 'meal_kit' ||
+        it?.category === 'meal_kit' ||
+        meta.includes('meal kit') ||
+        meta.includes('mealkit')
+    );
   });
 
   const packageNames = [];
@@ -107,10 +114,10 @@ async function sendStatusEmailAutomatically(order, newStatus, isStockUpOrPackage
         status: newStatus,
         deliveryWindow: '1–3 days',
         message:
-          'Your Stock-Up / Foodstuff Package order is now being delivered within 1–3 days.',
+          'Your Stock-Up / Foodstuff Package order is now out for delivery within 1–3 days, and a delivery agent will call you soon.',
       }
     : {
-        type: 'order_status_changed',
+        type: 'status',
         event: 'order_status_changed',
         orderId: order.id,
         orderNumber: order.order_number,
