@@ -268,11 +268,14 @@ export default function Orders() {
           } catch {}
         });
       }
-      const result = await base44.entities.Order.filter(
-        { customer_email: me?.email || '' },
-        { sort: '-created_date', limit: 100 }
-      );
-      setOrders(result.items || []);
+
+      const result = adminRole
+        ? await base44.entities.Order.list({ sort: '-created_date', limit: 100 })
+        : await base44.entities.Order.filter(
+            { customer_email: me?.email || '' },
+            { sort: '-created_date', limit: 100 }
+          );
+      setOrders(result?.items || (Array.isArray(result) ? result : []));
     } catch {}
     setLoading(false);
   };
