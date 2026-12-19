@@ -90,6 +90,7 @@ export default function StockUpNew() {
     setDurationMonths(months);
     setDeliveryDate(addDaysISO(months === 2 ? 60 : 30));
   };
+
   if (loading) {
     return (
       <div className="flex justify-center p-12">
@@ -134,10 +135,29 @@ export default function StockUpNew() {
     setSubmitting(true);
     try {
       const depositAmt = Math.min(Number(firstDeposit), totalTarget);
+      const isPaidInFull = totalTarget > 0 && depositAmt >= totalTarget;
       const lockUntil = new Date();
       lockUntil.setDate(lockUntil.getDate() + totalDays);
       const graceUntil = new Date();
       graceUntil.setDate(graceUntil.getDate() + totalDays + 15);
+
+      const sizeLabel = activeSize?.label || activeSize?.name || '';
+      const stockUpData = {
+        package_id: String(pkg.id),
+        package_name: pkg.name,
+        package_image: pkg.image || '',
+        size_label: sizeLabel,
+        package_price: packagePrice,
+        delivery_zone: zone,
+        delivery_fee: deliveryFee,
+        total_target: totalTarget,
+        daily_debit_amount: dailyEquivalent,
+        estimated_delivery_date: deliveryDate,
+        delivery_address: address.trim(),
+        landmark: landmark.trim(),
+        duration_months: durationMonths,
+        frequency,
+      };
 
       const createdPlan = await base44.entities.StockUpPlan.create({
         user_id: user.id,
@@ -147,7 +167,7 @@ export default function StockUpNew() {
         package_id: String(pkg.id),
         package_name: pkg.name,
         package_image: pkg.image || '',
-        size_label: activeSize?.label || activeSize?.name || '',
+        size_label: sizeLabel,
         package_price: packagePrice,
         delivery_zone: zone,
         delivery_fee: deliveryFee,
@@ -160,7 +180,10 @@ export default function StockUpNew() {
         landmark: landmark.trim(),
         price_lock_until: lockUntil.toISOString(),
         grace_until: graceUntil.toISOString(),
-        status: 'active',
+        status: isPaidInFull && useWalletForFirst ? 'completed' : 'active',
+        is_stock_up: true,
+        order_type: 'stock_up',
+        stock_up_data: stockUpData,
       });
 
       const planId = createdPlan?.id;
@@ -179,6 +202,10 @@ export default function StockUpNew() {
         amount: depositAmt,
         email: user.email,
         planId,
+        is_stock_up: true,
+        order_type: 'stock_up',
+        stock_up_plan_id: planId,
+        stock_up_data: { ...stockUpData, plan_id: planId },
         callbackUrl: `${window.location.origin}/stock-up`,
       });
 
@@ -211,6 +238,10 @@ export default function StockUpNew() {
             action: 'verify',
             reference: resp.reference || initRes.reference,
             planId,
+            is_stock_up: true,
+            order_type: 'stock_up',
+            stock_up_plan_id: planId,
+            stock_up_data: { ...stockUpData, plan_id: planId },
           });
           toast({ title: 'First deposit confirmed! Package price locked.' });
           navigate('/stock-up');
@@ -226,6 +257,7 @@ export default function StockUpNew() {
       });
     }
   };
+
   return (
     <form onSubmit={handleStartPlan} className="uk-page space-y-4 pb-10">
       <Link
@@ -379,6 +411,7 @@ export default function StockUpNew() {
           </label>
         )}
       </div>
+
       {/* Upfront Price & Delivery Breakdown */}
       <div className="uk-card p-4 space-y-2 bg-[#F1F8F1]/60 border-[#2E7D32]/20">
         <div className="flex justify-between text-xs">
