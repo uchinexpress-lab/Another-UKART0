@@ -1,4 +1,4 @@
-import React, { createContext, useState, useContext, useEffect } from 'react';
+import React, { createContext, useState, useContext, useEffect, useRef } from 'react';
 import { base44 } from '@/api/base44Client';
 import { supabase } from '@/api/supabaseClient';
 
@@ -16,11 +16,17 @@ export const AuthProvider = ({ children }) => {
     try { return localStorage.getItem('ukart_guest') === 'true'; } catch { return false; }
   });
 
-  const checkUserAuth = async () => {
+  const hasCheckedRef = useRef(false);
+  const currentUserIdRef = useRef(null);
+
+  const checkUserAuth = async (silent = false) => {
     try {
-      setIsLoadingAuth(true);
+      if (!silent && !hasCheckedRef.current) {
+        setIsLoadingAuth(true);
+      }
       const currentUser = await base44.auth.me();
       setUser(currentUser);
+      currentUserIdRef.current = currentUser?.id || null;
       setIsAuthenticated(!!currentUser);
       if (currentUser && isGuest) {
         try { localStorage.removeItem('ukart_guest'); } catch {}
@@ -28,22 +34,27 @@ export const AuthProvider = ({ children }) => {
       }
       if (!currentUser) {
         setAuthError({ type: 'auth_required', message: 'Authentication required' });
+      } else {
+        setAuthError(null);
       }
       setIsLoadingAuth(false);
       setAuthChecked(true);
+      hasCheckedRef.current = true;
     } catch (error) {
       console.error('User auth check failed:', error);
       setIsLoadingAuth(false);
       setIsAuthenticated(false);
       setUser(null);
+      currentUserIdRef.current = null;
       setAuthChecked(true);
+      hasCheckedRef.current = true;
     }
   };
 
   const checkAppState = async () => {
     try {
       setAuthError(null);
-      await checkUserAuth();
+      await checkUserAuth(false);
     } catch (error) {
       console.error('App state check failed:', error);
       setAuthError({
@@ -52,6 +63,7 @@ export const AuthProvider = ({ children }) => {
       });
       setIsLoadingAuth(false);
       setAuthChecked(true);
+      hasCheckedRef.current = true;
     }
   };
 
@@ -61,11 +73,17 @@ export const AuthProvider = ({ children }) => {
       (async () => {
         if (event === 'SIGNED_OUT') {
           setUser(null);
+          currentUserIdRef.current = null;
           setIsAuthenticated(false);
           setIsLoadingAuth(false);
           setAuthChecked(true);
         } else if (session?.user && (event === 'SIGNED_IN' || event === 'USER_UPDATED' || event === 'INITIAL_SESSION')) {
-          await checkUserAuth();
+          // Ignore background SIGNED_IN / INITIAL_SESSION events when the same user is already loaded
+          const sameUser = hasCheckedRef.current && currentUserIdRef.current === session.user.id;
+          if (sameUser && event !== 'USER_UPDATED') {
+            return;
+          }
+          await checkUserAuth(true);
         }
       })();
     });
@@ -74,6 +92,7 @@ export const AuthProvider = ({ children }) => {
 
   const logout = async (shouldRedirect = true) => {
     setUser(null);
+    currentUserIdRef.current = null;
     setIsAuthenticated(false);
     await base44.auth.logout();
     if (shouldRedirect) {
