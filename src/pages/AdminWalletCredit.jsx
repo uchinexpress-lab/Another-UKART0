@@ -1,14 +1,17 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Wallet, Search, CheckCircle2, Loader2, Lock, Users } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
-import { useAuth } from '@/lib/AuthContext';
 import { toast } from '@/components/ui/use-toast';
 
 const ACCESS_PIN = '1845';
+const FUNCTION_NAME = 'admin-wallet-credit';
+
+function formatNaira(value) {
+  const num = Number(value || 0);
+  return `₦${num.toLocaleString('en-NG')}`;
+}
 
 export default function AdminWalletCredit() {
-  const { user: adminUser } = useAuth();
-
   // PIN gate state
   const [unlocked, setUnlocked] = useState(false);
   const [pinInput, setPinInput] = useState('');
@@ -18,6 +21,7 @@ export default function AdminWalletCredit() {
   const [lookupInput, setLookupInput] = useState('');
   const [allCustomers, setAllCustomers] = useState([]);
   const [loadingCustomers, setLoadingCustomers] = useState(false);
+  const [loadError, setLoadError] = useState('');
   const [targetCustomer, setTargetCustomer] = useState(null);
   const [searching, setSearching] = useState(false);
 
@@ -27,46 +31,29 @@ export default function AdminWalletCredit() {
   const [submitting, setSubmitting] = useState(false);
   const [lastCreditSummary, setLastCreditSummary] = useState(null);
 
-  useEffect(() => {
-    if (!unlocked) return;
-    let active = true;
-
-    const fetchCustomers = async () => {
-      setLoadingCustomers(true);
-      try {
-        const supabase = base44.auth._supabase;
-        const { data, error } = await supabase
-          .from('users')
-          .select('*')
-          .order('created_at', { ascending: false })
-          .limit(200);
-
-        if (error) throw error;
-        if (active && Array.isArray(data)) {
-          setAllCustomers(data);
-        }
-      } catch {
-        // Fallback if `created_at` column doesn't exist on `users`
-        try {
-          const { data } = await base44.auth._supabase
-            .from('users')
-            .select('*')
-            .limit(200);
-          if (active && Array.isArray(data)) {
-            setAllCustomers(data);
-          }
-        } catch {
-          // leave empty if table/permissions differ
-        }
-      } finally {
-        if (active) setLoadingCustomers(false);
+  const loadAllCustomers = async () => {
+    setLoadingCustomers(true);
+    setLoadError('');
+    try {
+      const res = await base44.functions.invoke(FUNCTION_NAME, {
+        action: 'list_users',
+      });
+      if (!res?.ok) {
+        throw new Error(res?.error || 'Could not load customers');
       }
-    };
+      const list = Array.isArray(res?.users) ? res.users : Array.isArray(res?.data) ? res.data : [];
+      setAllCustomers(list);
+    } catch (err) {
+      setLoadError(err?.message || 'Unable to load customer list.');
+    } finally {
+      setLoadingCustomers(false);
+    }
+  };
 
-    fetchCustomers();
-    return () => {
-      active = false;
-    };
+  useEffect(() => {
+    if (unlocked) {
+      loadAllCustomers();
+    }
   }, [unlocked]);
 
   const filteredCustomers = useMemo(() => {
@@ -93,45 +80,37 @@ export default function AdminWalletCredit() {
 
   const handleFindCustomer = async (e) => {
     e.preventDefault();
-    const query = lookupInput.trim();
+    const query = lookupInput.trim().toLowerCase();
     if (!query) return;
 
-    // First check already-loaded customers for an instant match
-    const localMatch = allCustomers.find(
-      (c) =>
-        String(c.email || '').toLowerCase() === query.toLowerCase() ||
-        String(c.id || '').toLowerCase() === query.toLowerCase()
-    );
-    if (localMatch) {
-      setTargetCustomer(localMatch);
-      setLastCreditSummary(null);
-      return;
-    }
-
     setSearching(true);
-    setTargetCustomer(null);
     setLastCreditSummary(null);
 
     try {
-      const supabase = base44.auth._supabase;
-      const isEmail = query.includes('@');
+      let pool = allCustomers;
+      if (pool.length === 0) {
+        const res = await base44.functions.invoke(FUNCTION_NAME, {
+          action: 'list_users',
+        });
+        if (!res?.ok) throw new Error(res?.error || 'Could not search customers');
+        pool = Array.isArray(res?.users) ? res.users : [];
+        setAllCustomers(pool);
+      }
 
-      let builder = supabase.from('users').select('*');
-      builder = isEmail
-        ? builder.ilike('email', query)
-        : builder.eq('id', query);
+      const match =
+        pool.find((c) => String(c.email || '').toLowerCase() === query) ||
+        pool.find((c) => String(c.id || '').toLowerCase() === query) ||
+        pool.find((c) => String(c.email || '').toLowerCase().includes(query)) ||
+        pool.find((c) => String(c.full_name || c.name || '').toLowerCase().includes(query));
 
-      const { data, error } = await builder.limit(1).maybeSingle();
-      if (error) throw error;
-
-      if (!data) {
+      if (!match) {
         toast({
           title: 'Customer not found',
           description: 'Make sure your friend has signed up for an account first.',
           variant: 'destructive',
         });
       } else {
-        setTargetCustomer(data);
+        setTargetCustomer(match);
       }
     } catch (err) {
       toast({
@@ -165,52 +144,45 @@ export default function AdminWalletCredit() {
 
     setSubmitting(true);
     try {
-      const supabase = base44.auth._supabase;
-      const currentBalance = Number(targetCustomer.wallet_balance || 0);
-      const nextBalance = currentBalance + numericAmount;
+      const res = await base44.functions.invoke(FUNCTION_NAME, {
+        action: 'add_funds',
+        userId: targetCustomer.id,
+        amount: numericAmount,
+        note: note.trim(),
+      });
 
-      const { data: updatedUser, error: updateError } = await supabase
-        .from('users')
-        .update({ wallet_balance: nextBalance })
-        .eq('id', targetCustomer.id)
-        .select()
-        .single();
-
-      if (updateError) throw updateError;
-
-      setAllCustomers((prev) =>
-        prev.map((item) => (item.id === updatedUser.id ? updatedUser : item))
-      );
-
-      try {
-        await supabase.from('wallet_transactions').insert([
-          {
-            user_id: targetCustomer.id,
-            amount: numericAmount,
-            balance_after: nextBalance,
-            type: 'promo_tester_credit',
-            note: note.trim() || 'Tester credit',
-            created_by: adminUser?.id || null,
-          },
-        ]);
-      } catch {
-        // Ignore if `wallet_transactions` table is not present
+      if (!res?.ok) {
+        throw new Error(res?.error || 'Could not add funds');
       }
 
-      setTargetCustomer(updatedUser);
+      const nextBalance =
+        res?.newBalance ??
+        res?.user?.wallet_balance ??
+        Number(targetCustomer.wallet_balance || 0) + numericAmount;
+
+      const updatedCustomer = {
+        ...targetCustomer,
+        ...(res?.user || {}),
+        wallet_balance: nextBalance,
+      };
+
+      setTargetCustomer(updatedCustomer);
+      setAllCustomers((prev) =>
+        prev.map((item) => (item.id === updatedCustomer.id ? updatedCustomer : item))
+      );
       setAmountToAdd('');
       setLastCreditSummary({
-        name: updatedUser.full_name || updatedUser.email,
+        name: updatedCustomer.full_name || updatedCustomer.name || updatedCustomer.email,
         added: numericAmount,
         newBalance: nextBalance,
       });
       toast({
-        title: `Added ₦${numericAmount.toLocaleString()} to wallet`,
+        title: `Added ${formatNaira(numericAmount)} to wallet`,
       });
     } catch (err) {
       toast({
         title: 'Could not add funds',
-        description: err?.message || 'Check your database permissions and try again.',
+        description: err?.message || 'Check your backend function and try again.',
         variant: 'destructive',
       });
     } finally {
@@ -301,7 +273,7 @@ export default function AdminWalletCredit() {
                 type="text"
                 value={lookupInput}
                 onChange={(e) => setLookupInput(e.target.value)}
-                placeholder="Filter list or search exact email / user ID..."
+                placeholder="Filter by name, email, or user ID..."
                 className="flex-1 rounded-xl bg-[#F4F7F5] border border-gray-200 px-3 py-2 text-xs font-medium text-gray-900 focus:border-[#1B7A43] focus:outline-none"
               />
               <button
@@ -326,10 +298,21 @@ export default function AdminWalletCredit() {
                 <Users className="w-3.5 h-3.5 text-[#1B7A43]" />
                 All Customers ({filteredCustomers.length})
               </span>
-              {loadingCustomers && <span>Loading...</span>}
+              <button
+                type="button"
+                onClick={loadAllCustomers}
+                disabled={loadingCustomers}
+                className="text-[11px] font-bold text-[#1B7A43] hover:underline"
+              >
+                {loadingCustomers ? 'Loading...' : 'Refresh'}
+              </button>
             </div>
 
-            <div className="max-h-56 overflow-y-auto divide-y divide-gray-100 rounded-xl border border-gray-100">
+            {loadError && (
+              <p className="mb-2 text-xs font-medium text-red-600">{loadError}</p>
+            )}
+
+            <div className="max-h-64 overflow-y-auto divide-y divide-gray-100 rounded-xl border border-gray-100">
               {filteredCustomers.length === 0 ? (
                 <p className="p-3 text-xs text-gray-400 text-center">
                   {loadingCustomers ? 'Loading customers...' : 'No matching customers found.'}
@@ -348,11 +331,13 @@ export default function AdminWalletCredit() {
                         <p className="font-bold text-gray-900 truncate">
                           {customer.full_name || customer.name || 'Unnamed User'}
                         </p>
-                        <p className="text-[11px] text-gray-500 truncate">{customer.email}</p>
+                        <p className="text-[11px] text-gray-500 truncate">
+                          {customer.email || customer.id}
+                        </p>
                       </div>
                       <div className="flex items-center gap-2.5 shrink-0">
                         <span className="font-extrabold text-[#1B7A43]">
-                          ₦{Number(customer.wallet_balance || 0).toLocaleString()}
+                          {formatNaira(customer.wallet_balance)}
                         </span>
                         <button
                           type="button"
@@ -385,14 +370,16 @@ export default function AdminWalletCredit() {
                 <p className="text-xs font-extrabold text-gray-900">
                   {targetCustomer.full_name || targetCustomer.name || 'Customer'}
                 </p>
-                <p className="text-[11px] text-gray-500">{targetCustomer.email}</p>
+                <p className="text-[11px] text-gray-500">
+                  {targetCustomer.email || targetCustomer.id}
+                </p>
               </div>
               <div className="text-right">
                 <p className="text-[10px] font-bold uppercase text-gray-400">
                   Current Wallet
                 </p>
                 <p className="text-sm font-black text-[#1B7A43]">
-                  ₦{Number(targetCustomer.wallet_balance || 0).toLocaleString()}
+                  {formatNaira(targetCustomer.wallet_balance)}
                 </p>
               </div>
             </div>
@@ -446,10 +433,10 @@ export default function AdminWalletCredit() {
             <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
             <div>
               <p className="font-bold">
-                Added ₦{lastCreditSummary.added.toLocaleString()} to {lastCreditSummary.name}
+                Added {formatNaira(lastCreditSummary.added)} to {lastCreditSummary.name}
               </p>
               <p className="mt-0.5">
-                New wallet balance: ₦{lastCreditSummary.newBalance.toLocaleString()}
+                New wallet balance: {formatNaira(lastCreditSummary.newBalance)}
               </p>
             </div>
           </div>
