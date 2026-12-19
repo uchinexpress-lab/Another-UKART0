@@ -365,6 +365,15 @@ export default function Checkout() {
     landmark.trim() &&
     !placing;
 
+  const hasFoodstuffPackage = items.some(
+    (i) =>
+      !i.is_livestock &&
+      (Boolean(i.package_id) ||
+        String(i.id || '').startsWith('package-') ||
+        i.group === 'foodstuff_packages' ||
+        i.category === 'foodstuff_package')
+  );
+
   const applyVoucher = async () => {
     setVoucherError('');
     if (!voucherCode.trim()) return;
@@ -671,7 +680,11 @@ export default function Checkout() {
           </div>
           <div className="min-w-0">
             <p className="text-[12.5px] font-bold text-gray-900">
-              {zone === 'mainland' ? 'Lagos Mainland (Next-Day)' : 'Lagos Island (Express)'}
+              {hasFoodstuffPackage
+                ? 'Foodstuff Package (1–3 Days)'
+                : zone === 'mainland'
+                ? 'Lagos Mainland (Next-Day)'
+                : 'Lagos Island (Express)'}
             </p>
             <p className="text-[10.5px] text-gray-400">
               Delivery area detected from your address
@@ -687,7 +700,9 @@ export default function Checkout() {
               const target = e.target;
               if (
                 target instanceof HTMLElement &&
-                target.closest('[role="option"], li, button[data-suggestion], [class*="suggestion"], [class*="option"]')
+                target.closest(
+                  '[role="option"], li, button[data-suggestion], [class*="suggestion"], [class*="option"]'
+                )
               ) {
                 closeAddressDropdown();
               }
@@ -960,11 +975,13 @@ export default function Checkout() {
         </div>
       </div>
 
-      {/* Zone-Aware Delivery Timing Notice */}
+      {/* Delivery Timing Notice */}
       <div className="bg-white rounded-2xl p-3 shadow-[0_3px_14px_rgba(15,61,36,0.03)] flex items-start gap-2.5">
         <Clock className="w-4 h-4 text-[#1E7E34] shrink-0 mt-0.5" />
         <p className="text-[11px] font-medium text-gray-600 leading-relaxed">
-          {zone === 'mainland'
+          {hasFoodstuffPackage
+            ? 'Foodstuff Package Delivery (1–3 Days): Delivered within 1–3 days across both Lagos Island and Lagos Mainland.'
+            : zone === 'mainland'
             ? 'Lagos Mainland Next-Day Delivery: Orders placed today are batched and delivered tomorrow between 10am – 4pm.'
             : 'Lagos Island Express: Delivered in minutes (orders placed from 5pm will be delivered the next day).'}
         </p>
