@@ -4,6 +4,42 @@ import { ArrowRight } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 import { BANNER_LOCATIONS } from '@/lib/bannerConfig';
 
+function openBannerTarget(rawLink, navigate) {
+  if (!rawLink) return;
+  const value = String(rawLink).trim();
+  if (!value) return;
+
+  // 1. Full http/https URL (supports paid ad tracking & UTMs)
+  if (/^https?:\/\//i.test(value)) {
+    try {
+      const parsed = new URL(value);
+      const currentOrigin = window.location.origin.toLowerCase();
+      const isSameSite =
+        parsed.origin.toLowerCase() === currentOrigin ||
+        parsed.hostname.toLowerCase() === 'ukartapp.com' ||
+        parsed.hostname.toLowerCase() === 'www.ukartapp.com';
+
+      if (isSameSite) {
+        navigate(`${parsed.pathname}${parsed.search}${parsed.hash}`);
+        return;
+      }
+    } catch {}
+
+    window.location.assign(value);
+    return;
+  }
+
+  // 2. Domain pasted without https:// (e.g. ukartapp.com/packages)
+  if (/^(www\.)?ukartapp\.com(\/|$)/i.test(value)) {
+    const cleaned = value.replace(/^(www\.)?ukartapp\.com/i, '') || '/';
+    navigate(cleaned.startsWith('/') ? cleaned : `/${cleaned}`);
+    return;
+  }
+
+  // 3. Relative path (e.g. /packages or packages)
+  navigate(value.startsWith('/') ? value : `/${value}`);
+}
+
 function BannerOverlay({ banner, onCtaClick }) {
   const hasOverlay =
     banner.show_overlay ||
@@ -22,29 +58,30 @@ function BannerOverlay({ banner, onCtaClick }) {
           }}
         />
       )}
-      <div className="relative p-5 h-full flex flex-col justify-center">
+      <div className="relative p-4 h-full flex flex-col justify-center">
         {banner.badge_text && (
-          <span className="inline-block bg-white/25 backdrop-blur-sm text-white text-[10px] font-semibold px-2.5 py-1 rounded-full mb-2 tracking-wide w-fit">
+          <span className="inline-block bg-white/25 backdrop-blur-sm text-white text-[10px] font-semibold px-2.5 py-1 rounded-full mb-1.5 tracking-wide w-fit">
             {banner.badge_text}
           </span>
         )}
         {banner.heading && (
-          <h2 className="text-2xl font-bold text-white leading-tight tracking-tight drop-shadow-md">
+          <h2 className="text-xl font-bold text-white leading-tight tracking-tight drop-shadow-md">
             {banner.heading}
           </h2>
         )}
         {banner.subheading && (
-          <p className="text-xs text-white/95 mt-1 mb-3 max-w-[210px] font-medium drop-shadow-sm">
+          <p className="text-xs text-white/95 mt-1 mb-2.5 max-w-[210px] font-medium drop-shadow-sm">
             {banner.subheading}
           </p>
         )}
         {banner.cta_text && (
           <button
+            type="button"
             onClick={(e) => {
               e.stopPropagation();
               onCtaClick();
             }}
-            className="inline-flex items-center gap-1.5 bg-white text-[#2E7D32] text-xs font-bold px-4 py-2 rounded-full hover:bg-gray-50 active:scale-95 transition-all w-fit shadow-md"
+            className="inline-flex items-center gap-1.5 bg-white text-[#2E7D32] text-xs font-bold px-4 py-1.5 rounded-full hover:bg-gray-50 active:scale-95 transition-all w-fit shadow-md"
           >
             {banner.cta_text} <ArrowRight className="w-3 h-3" />
           </button>
@@ -54,7 +91,13 @@ function BannerOverlay({ banner, onCtaClick }) {
   );
 }
 
-export default function BannerSlider({ location, className = '', rounded = 'rounded-3xl', aspectRatio: frameAspectRatio, children }) {
+export default function BannerSlider({
+  location,
+  className = '',
+  rounded = 'rounded-2xl',
+  aspectRatio: frameAspectRatio,
+  children,
+}) {
   const [banners, setBanners] = useState([]);
   const [loading, setLoading] = useState(true);
   const [current, setCurrent] = useState(0);
@@ -75,7 +118,9 @@ export default function BannerSlider({ location, className = '', rounded = 'roun
       .catch(() => {
         if (mounted) setLoading(false);
       });
-    return () => { mounted = false; };
+    return () => {
+      mounted = false;
+    };
   }, [location]);
 
   useEffect(() => {
@@ -93,7 +138,9 @@ export default function BannerSlider({ location, className = '', rounded = 'roun
   if (banners.length === 0) return children;
 
   const config = BANNER_LOCATIONS[location];
-  const aspectRatio = frameAspectRatio ?? config?.aspectRatio ?? 16 / 7;
+  // Slightly slimmer default aspect ratio
+  const aspectRatio = frameAspectRatio ?? config?.aspectRatio ?? 16 / 6.2;
+  const hasMultiple = banners.length > 1;
 
   const handleTouchStart = (e) => {
     const t = e.touches[0];
@@ -113,61 +160,88 @@ export default function BannerSlider({ location, className = '', rounded = 'roun
     );
   };
 
-  const handleClick = (banner) => {
+  const handleClick = (banner, idx) => {
     if (touchRef.current.swiped) {
       touchRef.current.swiped = false;
       return;
     }
-    if (banner.link) navigate(banner.link);
+    // If user taps a peeking side banner, slide to it first
+    if (hasMultiple && idx !== current) {
+      setCurrent(idx);
+      return;
+    }
+    if (banner.link) {
+      openBannerTarget(banner.link, navigate);
+    }
   };
 
   const getBgStyle = (banner) => ({
     backgroundImage: `url(${banner.image})`,
-    backgroundSize: banner.zoom > 1
-      ? `${banner.zoom * 100}%`
-      : banner.fit_mode === 'contain' ? 'contain' : 'cover',
+    backgroundSize:
+      banner.zoom > 1
+        ? `${banner.zoom * 100}%`
+        : banner.fit_mode === 'contain'
+        ? 'contain'
+        : 'cover',
     backgroundPosition: `${banner.pos_x || 50}% ${banner.pos_y || 50}%`,
     backgroundRepeat: 'no-repeat',
   });
 
+  // Slide width is 86% when multiple banners exist so neighbors peek on both sides
+  const slideWidth = hasMultiple ? 86 : 100;
+  const sideOffset = hasMultiple ? (100 - slideWidth) / 2 : 0;
+
   return (
-    <div
-      className={`relative ${rounded} overflow-hidden bg-gray-50 ${className}`}
-      style={{ aspectRatio, touchAction: 'pan-y' }}
-      onTouchStart={handleTouchStart}
-      onTouchEnd={handleTouchEnd}
-    >
+    <div className={`relative ${className}`}>
       <div
-        className="flex h-full transition-transform duration-500 ease-out"
-        style={{ transform: `translateX(-${current * 100}%)` }}
+        className="overflow-hidden"
+        style={{ touchAction: 'pan-y' }}
+        onTouchStart={handleTouchStart}
+        onTouchEnd={handleTouchEnd}
       >
-        {banners.map((banner) => (
-          <div
-            key={banner.id}
-            className="relative w-full h-full flex-shrink-0"
-            onClick={() => handleClick(banner)}
-            role={banner.link ? 'button' : undefined}
-          >
-            <div className="absolute inset-0" style={getBgStyle(banner)} />
-            <BannerOverlay
-              banner={banner}
-              onCtaClick={() => navigate(banner.link || '/categories')}
-            />
-          </div>
-        ))}
+        <div
+          className="flex transition-transform duration-500 ease-out"
+          style={{
+            transform: `translateX(${sideOffset - current * slideWidth}%)`,
+          }}
+        >
+          {banners.map((banner, idx) => (
+            <div
+              key={banner.id}
+              className="flex-shrink-0 px-1"
+              style={{ width: `${slideWidth}%` }}
+            >
+              <div
+                className={`relative w-full ${rounded} overflow-hidden bg-gray-50 cursor-pointer`}
+                style={{ aspectRatio }}
+                onClick={() => handleClick(banner, idx)}
+                role={banner.link ? 'button' : undefined}
+              >
+                <div className="absolute inset-0" style={getBgStyle(banner)} />
+                <BannerOverlay
+                  banner={banner}
+                  onCtaClick={() =>
+                    openBannerTarget(banner.link || '/categories', navigate)
+                  }
+                />
+              </div>
+            </div>
+          ))}
+        </div>
       </div>
 
-      {banners.length > 1 && (
-        <div className="absolute bottom-2.5 left-1/2 -translate-x-1/2 flex gap-1.5 z-10">
+      {hasMultiple && (
+        <div className="flex justify-center gap-1.5 mt-2">
           {banners.map((_, idx) => (
             <button
               key={idx}
+              type="button"
               onClick={(e) => {
                 e.stopPropagation();
                 setCurrent(idx);
               }}
               className={`h-1.5 rounded-full transition-all ${
-                idx === current ? 'w-5 bg-white' : 'w-1.5 bg-white/50'
+                idx === current ? 'w-5 bg-[#1E7E34]' : 'w-1.5 bg-gray-300'
               }`}
               aria-label={`Go to slide ${idx + 1}`}
             />
