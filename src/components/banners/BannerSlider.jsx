@@ -4,8 +4,8 @@ import { ArrowRight, MessageCircle } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 import { BANNER_LOCATIONS } from '@/lib/bannerConfig';
 
-const WHATSAPP_NUMBER = '234906738517'; // Replace with your Ukart WhatsApp number (no + or spaces)
-const WHATSAPP_DISPLAY = '+234 906 738 4517'; // Replace with how you want it shown
+const WHATSAPP_NUMBER = '234906738517';
+const WHATSAPP_DISPLAY = '+234 906 738 4517';
 const WHATSAPP_TEXT = encodeURIComponent(
   'Hi Ukart! I would like to place an order or make an inquiry.'
 );
