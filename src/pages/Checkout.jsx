@@ -106,11 +106,30 @@ function extractItemWeightKg(item) {
   return 1;
 }
 
+async function sendOrderCreatedEmail(orderId) {
+  if (!orderId) return;
+  try {
+    if (typeof base44.functions?.invoke === 'function') {
+      await base44.functions.invoke('orderNotifications', {
+        type: 'created',
+        orderId,
+      });
+      return;
+    }
+  } catch {}
+  try {
+    await base44.auth._supabase.functions.invoke('orderNotifications', {
+      body: { type: 'created', orderId },
+    });
+  } catch (notifyErr) {
+    console.error('Order notification failed:', notifyErr);
+  }
+}
+
 export default function Checkout() {
   const { items, total, clearCart } = useCart();
   const navigate = useNavigate();
   const { location: selectedLocation } = useLocation();
-
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [altPhone, setAltPhone] = useState('');
@@ -119,7 +138,6 @@ export default function Checkout() {
   const [landmark, setLandmark] = useState('');
   const [zone, setZone] = useState(selectedLocation?.zone || 'island');
   const [placing, setPlacing] = useState(false);
-
   const [referralDiscount, setReferralDiscount] = useState(0);
   const [rewardRef, setRewardRef] = useState(null);
   const [savedAddresses, setSavedAddresses] = useState([]);
@@ -129,7 +147,6 @@ export default function Checkout() {
   const [promoSettings, setPromoSettings] = useState(null);
   const [isFirstOrder, setIsFirstOrder] = useState(false);
   const [deliverySettings, setDeliverySettings] = useState(null);
-
   const [walletBalance, setWalletBalance] = useState(0);
   const [useWallet, setUseWallet] = useState(false);
 
@@ -149,7 +166,6 @@ export default function Checkout() {
       try {
         const me = await base44.auth.me();
         if (!me?.id) return;
-
         const asReferred = await base44.entities.Referral.filter({
           referred_user_id: me.id,
           status: 'first_order_placed',
@@ -160,7 +176,6 @@ export default function Checkout() {
           setRewardRef({ id: asReferred[0].id, type: 'referred' });
           return;
         }
-
         const asReferrer = await base44.entities.Referral.filter({
           referrer_id: me.id,
           status: 'first_order_placed',
@@ -192,9 +207,7 @@ export default function Checkout() {
       try {
         const me = await base44.auth.me();
         if (!me?.id) return;
-
         setWalletBalance(Number(me?.wallet_balance || 0));
-
         if (me.email) {
           const paidRes = await base44.entities.Order.filter({
             customer_email: me.email,
@@ -205,7 +218,6 @@ export default function Checkout() {
         } else {
           setIsFirstOrder(true);
         }
-
         const profileAddrs = Array.isArray(me?.saved_addresses) ? me.saved_addresses : [];
         setSavedAddresses(
           profileAddrs.map((a) => ({
@@ -232,10 +244,8 @@ export default function Checkout() {
       : Math.round((total * (voucher.discount_percent || 0)) / 100)
     : 0;
   const appliedDiscount = Math.min(referralDiscount + voucherDiscount + firstOrderDiscount, total);
-
   const livestockItems = items.filter((i) => i.is_livestock);
   const regularItems = items.filter((i) => !i.is_livestock);
-
   const regularSubtotal = regularItems.reduce(
     (sum, i) => sum + Number(i.price || 0) * (i.quantity || 1),
     0
@@ -252,13 +262,11 @@ export default function Checkout() {
       : regularWeightKg > 15
       ? 500
       : 0;
-
   const deliveryDiscountPercent =
     regularItems.length > 0
       ? getDeliveryDiscountPercent({ subtotal: regularSubtotal, isFirstOrder }, deliverySettings)
       : 0;
   const displayDiscountPercent = Math.round(deliveryDiscountPercent);
-
   const feeSettings = resolveDeliverySettings(deliverySettings);
   const regularDeliveryBase =
     regularItems.length > 0
@@ -275,14 +283,11 @@ export default function Checkout() {
   const deliveryFee = baseRegularDelivery + livestockDeliveryFee;
   const deliveryBase = regularDeliveryBase + livestockDeliveryFee;
   const deliveryDiscount = regularDeliveryBase - baseRegularDelivery;
-
   const serviceFee = getServiceFee(total);
   const grandTotal = total - appliedDiscount + deliveryFee + serviceFee;
-
   const walletApplied = useWallet ? Math.min(walletBalance, grandTotal) : 0;
   const payableTotal = Math.max(0, grandTotal - walletApplied);
   const meetsMinimumOrder = total >= MINIMUM_ORDER;
-
   const canPlace =
     meetsMinimumOrder &&
     name.trim() &&
@@ -327,14 +332,12 @@ export default function Checkout() {
       return;
     }
     if (!canPlace) return;
-
     setPlacing(true);
     try {
       const me = await base44.auth.me();
       if (!me?.id) {
         throw new Error('Please sign in to place an order.');
       }
-
       const rawEmail = String(me.email || '').trim();
       const cleanPhone = String(phone || '').replace(/\D/g, '') || 'customer';
       const validCustomerEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawEmail)
@@ -364,10 +367,9 @@ export default function Checkout() {
         };
       });
 
-      // 1. Atomic 100% wallet-only checkout (wallet debit + order insert in one RPC)
+      // 1. Atomic 100% wallet-only checkout
       if (payableTotal <= 0 && walletApplied > 0) {
         const orderNumber = 'UK-' + Math.random().toString(36).substring(2, 8).toUpperCase();
-
         const { data: walletOrderRes, error: walletOrderErr } = await base44.auth._supabase.rpc(
           'create_wallet_order',
           {
@@ -392,30 +394,19 @@ export default function Checkout() {
             p_delivery_lng: coords.lng,
           }
         );
-
         if (walletOrderErr || !walletOrderRes?.ok || !walletOrderRes?.orderId) {
           throw new Error(
             walletOrderRes?.error || walletOrderErr?.message || 'Could not place Grocery Wallet order'
           );
         }
-
-        try {
-          await base44.auth._supabase.functions.invoke('orderNotifications', {
-            body: { type: 'created', orderId: walletOrderRes.orderId },
-          });
-        } catch (notifyErr) {
-          console.error('Wallet order notification failed:', notifyErr);
-        }
-
+        await sendOrderCreatedEmail(walletOrderRes.orderId);
         clearCart();
         toast({ title: 'Order placed using your Ukart Grocery Wallet!' });
         navigate(`/orders/${walletOrderRes.orderId}/payment-success`);
         return;
       }
 
-      // 2. Paystack checkout (full Paystack OR partial wallet + Paystack)
-      // Wallet is NOT deducted until Paystack payment is verified in finalize_paystack_payment,
-      // so closing or cancelling the Paystack popup never leaves wallet funds stuck.
+      // 2. Paystack checkout (order is created & email triggered upon payment verification)
       const checkoutData = {
         items: orderItems,
         subtotal: total,
@@ -441,18 +432,15 @@ export default function Checkout() {
         referral_id: rewardRef ? rewardRef.id : null,
         referral_type: rewardRef ? rewardRef.type : null,
       };
-
       const callbackUrl = `${window.location.origin}/payment/callback`;
       const res = await base44.functions.invoke('process-paystack-payment', {
         action: 'initialize',
         checkoutData,
         callbackUrl,
       });
-
       if (!res?.ok || !res?.access_code) {
         throw new Error(res?.error || 'Could not start Paystack payment');
       }
-
       try {
         await loadPaystackScript();
       } catch {
@@ -460,7 +448,6 @@ export default function Checkout() {
           'Could not load the Paystack payment popup. Please check your connection and try again.'
         );
       }
-
       await new Promise((resolve) => {
         const handler = window.PaystackPop.setup({
           key: PAYSTACK_PUBLIC_KEY,
@@ -579,7 +566,6 @@ export default function Checkout() {
         <p className="text-[10px] font-bold uppercase tracking-wider text-gray-400 px-1">
           1. Delivery Address
         </p>
-
         {savedAddresses.length > 0 && (
           <div>
             <p className="text-[11px] font-semibold text-gray-500 flex items-center gap-1 mb-1.5 px-1">
@@ -636,7 +622,6 @@ export default function Checkout() {
               className={fieldClass}
             />
           </div>
-
           <div>
             <label className={labelClass}>
               <MapPin className="w-3 h-3 text-[#1E7E34]" /> House Address
@@ -671,7 +656,6 @@ export default function Checkout() {
               />
             </div>
           </div>
-
           <div>
             <label className={labelClass}>
               <Navigation className="w-3 h-3 text-[#1E7E34]" /> Landmark
@@ -683,7 +667,6 @@ export default function Checkout() {
               className={fieldClass}
             />
           </div>
-
           <div className="grid grid-cols-2 gap-2.5">
             <div>
               <label className={labelClass}>
@@ -742,7 +725,6 @@ export default function Checkout() {
               />
             </label>
           )}
-
           <div className="flex items-center justify-between p-2.5 rounded-xl bg-[#F4F7F5]">
             <div className="flex items-center gap-2.5">
               <div className="w-8 h-8 rounded-full bg-white text-[#1E7E34] flex items-center justify-center shrink-0">
@@ -820,7 +802,6 @@ export default function Checkout() {
           <span className="text-gray-500">Subtotal</span>
           <span className="text-gray-900 font-semibold">₦{total.toLocaleString()}</span>
         </div>
-
         {livestockItems.length > 0 && regularItems.length > 0 ? (
           <>
             <div className="flex justify-between text-xs">
@@ -874,14 +855,12 @@ export default function Checkout() {
             </span>
           </div>
         )}
-
         <div className="flex justify-between text-xs">
           <span className="text-gray-500">Service fee</span>
           <span className="text-gray-900 font-semibold">
             ₦{serviceFee.toLocaleString()}
           </span>
         </div>
-
         {firstOrderDiscount > 0 && (
           <div className="flex justify-between text-xs">
             <span className="text-gray-500">First Order Discount</span>
@@ -890,7 +869,6 @@ export default function Checkout() {
             </span>
           </div>
         )}
-
         {referralDiscount + voucherDiscount > 0 && (
           <div className="flex justify-between text-xs">
             <span className="text-gray-500">
@@ -901,7 +879,6 @@ export default function Checkout() {
             </span>
           </div>
         )}
-
         {walletApplied > 0 && (
           <div className="flex justify-between text-xs">
             <span className="text-[#1E7E34] font-semibold">Grocery Wallet Applied</span>
@@ -910,7 +887,6 @@ export default function Checkout() {
             </span>
           </div>
         )}
-
         <div className="border-t border-gray-100 pt-2 flex justify-between items-center">
           <span className="text-xs font-extrabold text-gray-900">
             {walletApplied > 0 ? 'Amount to Pay' : 'Total'}
