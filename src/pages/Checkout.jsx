@@ -1,7 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import AddressAutocomplete from '@/components/checkout/AddressAutocomplete';
-import AddressPickerMap from '@/components/delivery/AddressPickerMap';
 import { useCart } from '@/context/CartContext';
 import { base44 } from '@/api/base44Client';
 import {
@@ -9,7 +8,6 @@ import {
   MapPin,
   Navigation,
   Phone,
-  User,
   Loader2,
   ShoppingBag,
   Tag,
@@ -106,6 +104,18 @@ function extractItemWeightKg(item) {
   return 1;
 }
 
+function extractDetectedName(userObj) {
+  if (!userObj) return '';
+  return (
+    userObj.full_name ||
+    userObj.name ||
+    userObj.display_name ||
+    userObj.user_metadata?.full_name ||
+    userObj.user_metadata?.name ||
+    ''
+  ).trim();
+}
+
 async function sendOrderCreatedEmail(orderId) {
   if (!orderId) return;
   try {
@@ -130,6 +140,8 @@ export default function Checkout() {
   const { items, total, clearCart } = useCart();
   const navigate = useNavigate();
   const { location: selectedLocation } = useLocation();
+  const addressBoxRef = useRef(null);
+
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [altPhone, setAltPhone] = useState('');
@@ -156,6 +168,55 @@ export default function Checkout() {
     }
   }, [selectedLocation?.zone]);
 
+  // Close any open address dropdown when clicking outside or selecting an item
+  const closeAddressDropdown = () => {
+    const root = addressBoxRef.current;
+    if (!root) return;
+    const active = document.activeElement;
+    if (active && root.contains(active) && active.tagName === 'INPUT') {
+      active.blur();
+    }
+    const dropdownCandidates = root.querySelectorAll(
+      '[role="listbox"], ul, .pac-container, [data-suggestions], [class*="dropdown"], [class*="suggestions"], [class*="popover"]'
+    );
+    dropdownCandidates.forEach((el) => {
+      if (el instanceof HTMLElement) {
+        el.style.display = 'none';
+      }
+    });
+    requestAnimationFrame(() => {
+      dropdownCandidates.forEach((el) => {
+        if (el instanceof HTMLElement) {
+          el.style.display = '';
+        }
+      });
+    });
+  };
+
+  useEffect(() => {
+    const onDocMouseDown = (e) => {
+      if (addressBoxRef.current && !addressBoxRef.current.contains(e.target)) {
+        const dropdownCandidates = addressBoxRef.current.querySelectorAll(
+          '[role="listbox"], ul, [data-suggestions], [class*="dropdown"], [class*="suggestions"]'
+        );
+        dropdownCandidates.forEach((el) => {
+          if (el instanceof HTMLElement) {
+            el.style.display = 'none';
+          }
+        });
+        requestAnimationFrame(() => {
+          dropdownCandidates.forEach((el) => {
+            if (el instanceof HTMLElement) {
+              el.style.display = '';
+            }
+          });
+        });
+      }
+    };
+    document.addEventListener('mousedown', onDocMouseDown);
+    return () => document.removeEventListener('mousedown', onDocMouseDown);
+  }, []);
+
   const handleAddressChange = (nextAddress) => {
     setAddress(nextAddress);
     setCoords({ lat: null, lng: null });
@@ -166,6 +227,9 @@ export default function Checkout() {
       try {
         const me = await base44.auth.me();
         if (!me?.id) return;
+        const detectedName = extractDetectedName(me);
+        if (detectedName) setName((prev) => prev || detectedName);
+        if (me?.phone) setPhone((prev) => prev || me.phone);
         const asReferred = await base44.entities.Referral.filter({
           referred_user_id: me.id,
           status: 'first_order_placed',
@@ -207,6 +271,9 @@ export default function Checkout() {
       try {
         const me = await base44.auth.me();
         if (!me?.id) return;
+        const detectedName = extractDetectedName(me);
+        if (detectedName) setName((prev) => prev || detectedName);
+        if (me?.phone) setPhone((prev) => prev || me.phone);
         setWalletBalance(Number(me?.wallet_balance || 0));
         if (me.email) {
           const paidRes = await base44.entities.Order.filter({
@@ -223,7 +290,7 @@ export default function Checkout() {
           profileAddrs.map((a) => ({
             id: a.id,
             label: a.label,
-            name: a.full_name,
+            name: a.full_name || detectedName,
             phone: a.phone,
             address: a.address,
             landmark: a.landmark,
@@ -243,7 +310,10 @@ export default function Checkout() {
       ? Math.min(voucher.discount_amount || 0, total)
       : Math.round((total * (voucher.discount_percent || 0)) / 100)
     : 0;
-  const appliedDiscount = Math.min(referralDiscount + voucherDiscount + firstOrderDiscount, total);
+  const appliedDiscount = Math.min(
+    referralDiscount + voucherDiscount + firstOrderDiscount,
+    total
+  );
   const livestockItems = items.filter((i) => i.is_livestock);
   const regularItems = items.filter((i) => !i.is_livestock);
   const regularSubtotal = regularItems.reduce(
@@ -290,7 +360,6 @@ export default function Checkout() {
   const meetsMinimumOrder = total >= MINIMUM_ORDER;
   const canPlace =
     meetsMinimumOrder &&
-    name.trim() &&
     phone.trim() &&
     isValidNigerianPhone(phone) &&
     address.trim() &&
@@ -315,8 +384,8 @@ export default function Checkout() {
   };
 
   const applySaved = (a) => {
-    setName(a.name || '');
-    setPhone(a.phone || '');
+    if (a.name) setName(a.name);
+    if (a.phone) setPhone(a.phone);
     setAltPhone('');
     setAddress(a.address || '');
     setCoords({ lat: a.lat ?? null, lng: a.lng ?? null });
@@ -338,6 +407,8 @@ export default function Checkout() {
       if (!me?.id) {
         throw new Error('Please sign in to place an order.');
       }
+      const resolvedCustomerName =
+        name.trim() || extractDetectedName(me) || me.email?.split('@')[0] || 'Ukart Customer';
       const rawEmail = String(me.email || '').trim();
       const cleanPhone = String(phone || '').replace(/\D/g, '') || 'customer';
       const validCustomerEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawEmail)
@@ -383,7 +454,7 @@ export default function Checkout() {
             p_discount: appliedDiscount,
             p_voucher_code: voucher ? voucher.code : null,
             p_total: grandTotal,
-            p_customer_name: name,
+            p_customer_name: resolvedCustomerName,
             p_customer_email: validCustomerEmail,
             p_customer_phone: phone,
             p_alternate_phone: altPhone,
@@ -396,7 +467,9 @@ export default function Checkout() {
         );
         if (walletOrderErr || !walletOrderRes?.ok || !walletOrderRes?.orderId) {
           throw new Error(
-            walletOrderRes?.error || walletOrderErr?.message || 'Could not place Grocery Wallet order'
+            walletOrderRes?.error ||
+              walletOrderErr?.message ||
+              'Could not place Grocery Wallet order'
           );
         }
         await sendOrderCreatedEmail(walletOrderRes.orderId);
@@ -418,7 +491,7 @@ export default function Checkout() {
         voucher_id: voucher ? voucher.id : null,
         total: payableTotal,
         order_total: grandTotal,
-        customer_name: name,
+        customer_name: resolvedCustomerName,
         customer_email: validCustomerEmail,
         customer_phone: phone,
         alternate_phone: altPhone,
@@ -611,18 +684,18 @@ export default function Checkout() {
 
         {/* Compact Form Card */}
         <div className="bg-white rounded-2xl p-3.5 shadow-[0_3px_14px_rgba(15,61,36,0.03)] space-y-3">
-          <div>
-            <label className={labelClass}>
-              <User className="w-3 h-3 text-[#1E7E34]" /> Full Name
-            </label>
-            <input
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="e.g. Adaeze Okafor"
-              className={fieldClass}
-            />
-          </div>
-          <div>
+          <div
+            ref={addressBoxRef}
+            onClick={(e) => {
+              const target = e.target;
+              if (
+                target instanceof HTMLElement &&
+                target.closest('[role="option"], li, button[data-suggestion], [class*="suggestion"], [class*="option"]')
+              ) {
+                closeAddressDropdown();
+              }
+            }}
+          >
             <label className={labelClass}>
               <MapPin className="w-3 h-3 text-[#1E7E34]" /> House Address
             </label>
@@ -630,12 +703,14 @@ export default function Checkout() {
               value={address}
               onChange={handleAddressChange}
               onResolved={(d) => {
+                if (d?.address) setAddress(d.address);
                 const addressZone = classifyAddressZone(d?.address);
                 if (addressZone) setZone(addressZone);
                 else if (d?.zone === 'island' || d?.zone === 'mainland') setZone(d.zone);
                 if (d?.lat != null && d?.lng != null) {
                   setCoords({ lat: d.lat, lng: d.lng });
                 }
+                closeAddressDropdown();
               }}
               placeholder="Start typing your street or estate"
               className={fieldClass}
@@ -643,19 +718,8 @@ export default function Checkout() {
             <p className="text-[10px] text-gray-400 mt-1">
               Pick the suggestion so we find your exact street, then add your house or flat number.
             </p>
-            <div className="mt-2.5 rounded-xl overflow-hidden">
-              <AddressPickerMap
-                onConfirmLocation={({ address: pickedAddress, lat, lng, zone: detectedZone }) => {
-                  if (pickedAddress) setAddress(pickedAddress);
-                  const addressZone = classifyAddressZone(pickedAddress);
-                  if (addressZone) setZone(addressZone);
-                  else if (detectedZone === 'island' || detectedZone === 'mainland')
-                    setZone(detectedZone);
-                  setCoords({ lat, lng });
-                }}
-              />
-            </div>
           </div>
+
           <div>
             <label className={labelClass}>
               <Navigation className="w-3 h-3 text-[#1E7E34]" /> Landmark
@@ -667,6 +731,7 @@ export default function Checkout() {
               className={fieldClass}
             />
           </div>
+
           <div className="grid grid-cols-2 gap-2.5">
             <div>
               <label className={labelClass}>
