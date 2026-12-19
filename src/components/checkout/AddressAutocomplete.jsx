@@ -1,4 +1,3 @@
-
 import { useEffect, useRef, useState } from 'react';
 import { MapPin, Loader2, Check } from 'lucide-react';
 
@@ -15,11 +14,14 @@ export default function AddressAutocomplete({
   const [verified, setVerified] = useState(false);
 
   const timer = useRef(null);
+  const blurTimer = useRef(null);
   const controller = useRef(null);
+  const justPicked = useRef(false);
 
   useEffect(() => {
     return () => {
       clearTimeout(timer.current);
+      clearTimeout(blurTimer.current);
       controller.current?.abort();
     };
   }, []);
@@ -93,8 +95,10 @@ export default function AddressAutocomplete({
           })
           .filter(Boolean);
 
-        setSuggestions(results);
-        setOpen(results.length > 0);
+        if (!abortController.signal.aborted && !justPicked.current) {
+          setSuggestions(results);
+          setOpen(results.length > 0);
+        }
       } catch (error) {
         if (error.name !== 'AbortError') {
           setSuggestions([]);
@@ -111,12 +115,36 @@ export default function AddressAutocomplete({
   const handleChange = (e) => {
     const text = e.target.value;
 
+    justPicked.current = false;
     setVerified(false);
     onChange(text);
     search(text);
   };
 
-  const pick = (suggestion) => {
+  const handleFocus = () => {
+    clearTimeout(blurTimer.current);
+    if (!justPicked.current && suggestions.length > 0) {
+      setOpen(true);
+    }
+  };
+
+  const handleBlur = () => {
+    clearTimeout(blurTimer.current);
+    blurTimer.current = setTimeout(() => {
+      setOpen(false);
+    }, 150);
+  };
+
+  const pick = (suggestion, e) => {
+    e?.preventDefault();
+    e?.stopPropagation();
+
+    clearTimeout(timer.current);
+    clearTimeout(blurTimer.current);
+    controller.current?.abort();
+
+    justPicked.current = true;
+    setSearching(false);
     setOpen(false);
     setSuggestions([]);
     setVerified(true);
@@ -136,8 +164,8 @@ export default function AddressAutocomplete({
         <input
           value={value}
           onChange={handleChange}
-          onFocus={() => suggestions.length > 0 && setOpen(true)}
-          onBlur={() => setTimeout(() => setOpen(false), 150)}
+          onFocus={handleFocus}
+          onBlur={handleBlur}
           placeholder={placeholder}
           className={className}
           autoComplete="off"
@@ -161,8 +189,8 @@ export default function AddressAutocomplete({
             <button
               key={s.id}
               type="button"
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => pick(s)}
+              onMouseDown={(e) => pick(s, e)}
+              onClick={(e) => pick(s, e)}
               className="w-full flex items-start gap-2.5 px-3 py-2.5 text-left border-b border-border last:border-0 active:bg-muted/60"
             >
               <MapPin className="w-4 h-4 text-retail shrink-0 mt-0.5" />
