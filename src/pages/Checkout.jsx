@@ -915,7 +915,7 @@ export default function Checkout() {
           disabled={!canPlace}
           className="w-full h-11 rounded-full bg-[#1E7E34] hover:bg-[#176429] disabled:opacity-50 text-white text-xs font-bold flex items-center justify-center gap-2 shadow-[0_4px_14px_rgba(30,126,52,0.24)] active:scale-98 transition-all"
         >
-          {placin ? (
+          {placing ? (
             <>
               <Loader2 className="w-4 h-4 animate-spin" /> Placing order...
             </>
