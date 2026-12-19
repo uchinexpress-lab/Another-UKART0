@@ -35,6 +35,20 @@ const ETA_BY_STATUS = {
   delivered: 'Delivered',
 };
 
+function isPackageOrderItem(item) {
+  if (!item || item.is_livestock) return false;
+  if (
+    item.package_id ||
+    String(item.id || '').startsWith('package-') ||
+    item.group === 'foodstuff_packages' ||
+    item.category === 'foodstuff_package'
+  ) {
+    return true;
+  }
+  const combined = `${item.name || ''} ${item.package_name || ''} ${item.group || ''} ${item.category || ''}`.toLowerCase();
+  return /\bpackage\b/.test(combined);
+}
+
 function timeAgo(d) {
   if (!d) return '';
   try {
@@ -94,6 +108,8 @@ export default function OrderTracking() {
 
   const isCancelled = order?.status === 'cancelled';
   const isDelivered = order?.status === 'delivered';
+  const isPackageOrder = (order?.items || []).some(isPackageOrderItem);
+  const etaBadgeText = isPackageOrder ? '1–3 days' : ETA_BY_STATUS[order?.status];
   const currentStepIndex = order ? Math.max(0, STEP_ORDER.indexOf(order.status)) : -1;
 
   return (
@@ -160,7 +176,7 @@ export default function OrderTracking() {
                 </span>
               ) : (
                 <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-secondary text-retail flex items-center gap-1">
-                  <Bike className="w-3 h-3" /> {ETA_BY_STATUS[order.status]}
+                  <Bike className="w-3 h-3" /> {etaBadgeText}
                 </span>
               )}
             </div>
@@ -240,7 +256,9 @@ export default function OrderTracking() {
               {order.status === 'on_the_way' && (
                 <div className="mt-2 p-3 rounded-xl bg-secondary text-center">
                   <p className="text-[13px] font-bold text-retail">Your rider is on the way! 🛵</p>
-                  <p className="text-[11px] text-retail/75 mt-0.5">Estimated arrival: 15–40 minutes</p>
+                  <p className="text-[11px] text-retail/75 mt-0.5">
+                    {isPackageOrder ? 'Estimated arrival: 1–3 days' : 'Estimated arrival: 15–40 minutes'}
+                  </p>
                 </div>
               )}
             </div>
