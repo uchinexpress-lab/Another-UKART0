@@ -38,20 +38,19 @@ function orderMatchesPackage(order, pkg) {
   if (!order || !pkg) return false;
   const targetId = String(pkg.id);
   const targetName = (pkg.name || '').trim().toLowerCase();
-
   if (String(order.package_id || '') === targetId) return true;
-
   const items = Array.isArray(order.items)
     ? order.items
     : Array.isArray(order.order_items)
     ? order.order_items
     : [];
-
   return items.some((item) => {
     const itemPkgId = String(item?.package_id || item?.product_id || item?.id || '');
     if (itemPkgId === targetId) return true;
     const itemName = (item?.name || item?.package_name || '').trim().toLowerCase();
-    return Boolean(targetName && itemName && (itemName === targetName || itemName.startsWith(`${targetName} `)));
+    return Boolean(
+      targetName && itemName && (itemName === targetName || itemName.startsWith(`${targetName} `))
+    );
   });
 }
 
@@ -59,12 +58,10 @@ export default function PackageDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
   const { addItem } = useCart();
-
   const [pkg, setPkg] = useState(null);
   const [user, setUser] = useState(null);
-  const [eligibleOrderId, setEligibleOrderId] = useState(null);
+  const [eligibleOrder, setEligibleOrder] = useState(null);
   const [reviewRefreshKey, setReviewRefreshKey] = useState(0);
-
   const [loading, setLoading] = useState(true);
   const [showAllItems, setShowAllItems] = useState(false);
   const [selectedVariantIndex, setSelectedVariantIndex] = useState(null);
@@ -88,7 +85,7 @@ export default function PackageDetail() {
     setSelectedVariantIndex(null);
     setActiveBannerIdx(0);
     setShowAllItems(false);
-    setEligibleOrderId(null);
+    setEligibleOrder(null);
 
     Promise.all([
       base44.entities.Package.get(id),
@@ -115,16 +112,14 @@ export default function PackageDetail() {
             .select('*')
             .eq('user_id', me.id)
             .in('status', ['delivered', 'completed']);
-
           if (active && Array.isArray(orders)) {
             const matched = orders.find((ord) => orderMatchesPackage(ord, p));
-            setEligibleOrderId(matched?.id || null);
+            setEligibleOrder(matched || null);
           }
         } catch {
           // If your orders table/columns differ, we can adjust this query next
         }
       }
-
       if (active) setLoading(false);
     });
 
@@ -446,7 +441,6 @@ export default function PackageDetail() {
             </div>
           )}
         </div>
-
         {/* Price + Deal Strip */}
         <div className="px-3.5 pt-2.5 pb-2">
           <div className="flex items-baseline gap-2 flex-wrap">
@@ -485,7 +479,6 @@ export default function PackageDetail() {
             </p>
           )}
         </div>
-
         {/* Single-Row Assurance Strip */}
         <div className="px-3.5 py-2 bg-[#F4F9F6] border-t border-[#E1EFE6] flex items-center justify-between text-[11px] font-semibold text-[#1B7A43]">
           <span className="inline-flex items-center gap-1">
@@ -496,7 +489,6 @@ export default function PackageDetail() {
           </span>
           <span>Safe delivery</span>
         </div>
-
         {/* Variant Selector */}
         {variants.length > 0 && (
           <div className="px-3.5 py-2.5 border-t border-gray-100">
@@ -531,7 +523,6 @@ export default function PackageDetail() {
             </div>
           </div>
         )}
-
         {/* Livestock Fee Strip */}
         {isLivestock && (
           <div className="px-3.5 py-2 bg-amber-50 border-t border-amber-200/70 flex items-center gap-2 text-xs text-amber-900 font-medium">
@@ -543,7 +534,6 @@ export default function PackageDetail() {
           </div>
         )}
       </div>
-
       {/* Compact 2-Column Included Items Grid */}
       {allItems.length > 0 && (
         <div className="mt-2 bg-white border-y border-gray-100 px-3.5 py-3">
@@ -594,7 +584,6 @@ export default function PackageDetail() {
           )}
         </div>
       )}
-
       {/* Optional Add-ons */}
       {pkg.addons?.length > 0 && (
         <div className="mt-2 bg-white border-y border-gray-100 px-3.5 py-3">
@@ -634,7 +623,6 @@ export default function PackageDetail() {
           </div>
         </div>
       )}
-
       {/* Verified Foodstuff Reviews + Form */}
       {!isLivestock && (
         <>
@@ -643,7 +631,8 @@ export default function PackageDetail() {
             packageId={pkg.id}
             packageName={pkg.name}
             variantLabel={chosenVariant?.label || ''}
-            eligibleOrderId={eligibleOrderId}
+            eligibleOrderId={eligibleOrder?.id || null}
+            eligibleOrder={eligibleOrder}
             onSuccess={() => setReviewRefreshKey((k) => k + 1)}
           />
           <PackageReviewsSection
@@ -654,7 +643,6 @@ export default function PackageDetail() {
           />
         </>
       )}
-
       {/* Permanent Sticky Bottom Bar */}
       <div className="fixed bottom-0 inset-x-0 z-40 bg-white border-t border-gray-200 px-3.5 py-2 shadow-[0_-4px_16px_rgba(0,0,0,0.06)]">
         <div className="max-w-md mx-auto flex items-center gap-2">
@@ -697,7 +685,6 @@ export default function PackageDetail() {
           )}
         </div>
       </div>
-
       {/* Fullscreen Image Viewer */}
       {imageLightboxOpen && currentHeroImage && (
         <div
@@ -719,7 +706,6 @@ export default function PackageDetail() {
           />
         </div>
       )}
-
       {/* Pay Small-Small Modal */}
       {showPlanModal && (
         <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-0 sm:p-4">
