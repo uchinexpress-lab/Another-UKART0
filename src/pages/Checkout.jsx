@@ -168,7 +168,6 @@ export default function Checkout() {
     }
   }, [selectedLocation?.zone]);
 
-  // Close any open address dropdown when clicking outside or selecting an item
   const closeAddressDropdown = () => {
     const root = addressBoxRef.current;
     if (!root) return;
@@ -438,7 +437,6 @@ export default function Checkout() {
         };
       });
 
-      // 1. Atomic 100% wallet-only checkout
       if (payableTotal <= 0 && walletApplied > 0) {
         const orderNumber = 'UK-' + Math.random().toString(36).substring(2, 8).toUpperCase();
         const { data: walletOrderRes, error: walletOrderErr } = await base44.auth._supabase.rpc(
@@ -479,7 +477,6 @@ export default function Checkout() {
         return;
       }
 
-      // 2. Paystack checkout (order is created & email triggered upon payment verification)
       const checkoutData = {
         items: orderItems,
         subtotal: total,
@@ -703,8 +700,9 @@ export default function Checkout() {
               value={address}
               onChange={handleAddressChange}
               onResolved={(d) => {
-                if (d?.address) setAddress(d.address);
-                const addressZone = classifyAddressZone(d?.address);
+                const resolvedAddr = d?.address || address;
+                if (resolvedAddr) setAddress(resolvedAddr);
+                const addressZone = classifyAddressZone(resolvedAddr);
                 if (addressZone) setZone(addressZone);
                 else if (d?.zone === 'island' || d?.zone === 'mainland') setZone(d.zone);
                 if (d?.lat != null && d?.lng != null) {
