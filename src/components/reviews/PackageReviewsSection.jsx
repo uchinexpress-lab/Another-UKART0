@@ -25,7 +25,12 @@ function formatReviewDate(iso) {
   }
 }
 
-export default function PackageReviewsSection({ packageType, packageId, packageName }) {
+export default function PackageReviewsSection({
+  packageType,
+  packageId,
+  packageName,
+  refreshKey = 0,
+}) {
   const [reviews, setReviews] = useState([]);
   const [loading, setLoading] = useState(true);
   const [filterRating, setFilterRating] = useState(0);
@@ -65,7 +70,7 @@ export default function PackageReviewsSection({ packageType, packageId, packageN
     return () => {
       active = false;
     };
-  }, [packageType, packageId]);
+  }, [packageType, packageId, refreshKey]);
 
   const stats = useMemo(() => {
     const count = reviews.length;
