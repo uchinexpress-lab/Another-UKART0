@@ -1,15 +1,21 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, MessageCircle } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 import { BANNER_LOCATIONS } from '@/lib/bannerConfig';
+
+const WHATSAPP_NUMBER = '234906738517'; // Replace with your Ukart WhatsApp number (no + or spaces)
+const WHATSAPP_DISPLAY = '+234 906 738 4517'; // Replace with how you want it shown
+const WHATSAPP_TEXT = encodeURIComponent(
+  'Hi Ukart! I would like to place an order or make an inquiry.'
+);
+const WHATSAPP_URL = `https://wa.me/${WHATSAPP_NUMBER}?text=${WHATSAPP_TEXT}`;
 
 function openBannerTarget(rawLink, navigate) {
   if (!rawLink) return;
   const value = String(rawLink).trim();
   if (!value) return;
 
-  // 1. Full http/https URL (supports paid ad tracking & UTMs)
   if (/^https?:\/\//i.test(value)) {
     try {
       const parsed = new URL(value);
@@ -29,14 +35,12 @@ function openBannerTarget(rawLink, navigate) {
     return;
   }
 
-  // 2. Domain pasted without https:// (e.g. ukartapp.com/packages)
   if (/^(www\.)?ukartapp\.com(\/|$)/i.test(value)) {
     const cleaned = value.replace(/^(www\.)?ukartapp\.com/i, '') || '/';
     navigate(cleaned.startsWith('/') ? cleaned : `/${cleaned}`);
     return;
   }
 
-  // 3. Relative path (e.g. /packages or packages)
   navigate(value.startsWith('/') ? value : `/${value}`);
 }
 
@@ -91,16 +95,58 @@ function BannerOverlay({ banner, onCtaClick }) {
   );
 }
 
+function WhatsAppMarquee() {
+  const message = `Prefer to order or make inquiries on WhatsApp? Tap here to chat with Ukart: ${WHATSAPP_DISPLAY}`;
+
+  return (
+    <>
+      <style>{`
+        @keyframes ukart-marquee {
+          0% { transform: translateX(0%); }
+          100% { transform: translateX(-50%); }
+        }
+        .ukart-marquee-track {
+          display: flex;
+          width: max-content;
+          animation: ukart-marquee 20s linear infinite;
+        }
+        .ukart-marquee-track:hover {
+          animation-play-state: paused;
+        }
+      `}</style>
+      <a
+        href={WHATSAPP_URL}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="mt-2 flex items-center gap-2 bg-[#E8F5E9] border border-[#2E7D32]/20 text-[#1B5E20] rounded-full px-3 py-1.5 overflow-hidden"
+      >
+        <MessageCircle className="w-3.5 h-3.5 flex-shrink-0 text-[#2E7D32]" />
+        <div className="overflow-hidden flex-1">
+          <div className="ukart-marquee-track text-[11px] font-semibold whitespace-nowrap">
+            <span className="pr-10">{message}</span>
+            <span className="pr-10" aria-hidden="true">
+              {message}
+            </span>
+          </div>
+        </div>
+      </a>
+    </>
+  );
+}
+
 export default function BannerSlider({
   location,
   className = '',
   rounded = 'rounded-2xl',
   aspectRatio: frameAspectRatio,
+  showWhatsappMarquee = true,
   children,
 }) {
   const [banners, setBanners] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [current, setCurrent] = useState(0);
+  // Start at index 1 because index 0 is the cloned last banner
+  const [trackIndex, setTrackIndex] = useState(1);
+  const [animate, setAnimate] = useState(true);
   const navigate = useNavigate();
   const touchRef = useRef({ x: 0, y: 0, swiped: false });
 
@@ -113,6 +159,7 @@ export default function BannerSlider({
           .filter((b) => b.location === location && b.active)
           .sort((a, b) => (a.order || 0) - (b.order || 0));
         setBanners(filtered);
+        setTrackIndex(filtered.length > 1 ? 1 : 0);
         setLoading(false);
       })
       .catch(() => {
@@ -123,24 +170,61 @@ export default function BannerSlider({
     };
   }, [location]);
 
+  const hasMultiple = banners.length > 1;
+  const extendedBanners = hasMultiple
+    ? [banners[banners.length - 1], ...banners, banners[0]]
+    : banners;
+
+  // Real active dot index (0 .. banners.length - 1)
+  const activeDot = hasMultiple
+    ? (trackIndex - 1 + banners.length) % banners.length
+    : 0;
+
+  // Auto-slide
   useEffect(() => {
-    if (banners.length <= 1) return;
+    if (!hasMultiple) return;
     const first = banners[0];
     if (!first.auto_slide) return;
     const duration = (first.slide_duration || 5) * 1000;
     const timer = setInterval(() => {
-      setCurrent((c) => (c + 1) % banners.length);
+      setAnimate(true);
+      setTrackIndex((i) => i + 1);
     }, duration);
     return () => clearInterval(timer);
-  }, [banners, current]);
+  }, [banners, hasMultiple, trackIndex]);
+
+  // Snap invisibly when reaching cloned edge slides
+  const handleTransitionEnd = () => {
+    if (!hasMultiple) return;
+    if (trackIndex === 0) {
+      setAnimate(false);
+      setTrackIndex(banners.length);
+    } else if (trackIndex === banners.length + 1) {
+      setAnimate(false);
+      setTrackIndex(1);
+    }
+  };
+
+  // Re-enable animation on the next frame after an invisible snap
+  useEffect(() => {
+    if (!animate) {
+      const id = requestAnimationFrame(() => setAnimate(true));
+      return () => cancelAnimationFrame(id);
+    }
+  }, [animate]);
 
   if (loading) return null;
-  if (banners.length === 0) return children;
+  if (banners.length === 0) {
+    return (
+      <>
+        {children}
+        {showWhatsappMarquee && location === 'home' && <WhatsAppMarquee />}
+      </>
+    );
+  }
 
   const config = BANNER_LOCATIONS[location];
-  // Slightly slimmer default aspect ratio
   const aspectRatio = frameAspectRatio ?? config?.aspectRatio ?? 16 / 6.2;
-  const hasMultiple = banners.length > 1;
 
   const handleTouchStart = (e) => {
     const t = e.touches[0];
@@ -148,16 +232,14 @@ export default function BannerSlider({
   };
 
   const handleTouchEnd = (e) => {
+    if (!hasMultiple) return;
     const t = e.changedTouches[0];
     const dx = t.clientX - touchRef.current.x;
     const dy = t.clientY - touchRef.current.y;
     if (Math.abs(dx) < 40 || Math.abs(dx) < Math.abs(dy)) return;
     touchRef.current.swiped = true;
-    setCurrent((c) =>
-      dx < 0
-        ? (c + 1) % banners.length
-        : (c - 1 + banners.length) % banners.length
-    );
+    setAnimate(true);
+    setTrackIndex((i) => (dx < 0 ? i + 1 : i - 1));
   };
 
   const handleClick = (banner, idx) => {
@@ -165,9 +247,9 @@ export default function BannerSlider({
       touchRef.current.swiped = false;
       return;
     }
-    // If user taps a peeking side banner, slide to it first
-    if (hasMultiple && idx !== current) {
-      setCurrent(idx);
+    if (hasMultiple && idx !== trackIndex) {
+      setAnimate(true);
+      setTrackIndex(idx);
       return;
     }
     if (banner.link) {
@@ -187,7 +269,6 @@ export default function BannerSlider({
     backgroundRepeat: 'no-repeat',
   });
 
-  // Slide width is 86% when multiple banners exist so neighbors peek on both sides
   const slideWidth = hasMultiple ? 86 : 100;
   const sideOffset = hasMultiple ? (100 - slideWidth) / 2 : 0;
 
@@ -200,14 +281,17 @@ export default function BannerSlider({
         onTouchEnd={handleTouchEnd}
       >
         <div
-          className="flex transition-transform duration-500 ease-out"
+          onTransitionEnd={handleTransitionEnd}
+          className={`flex ${
+            animate ? 'transition-transform duration-500 ease-out' : ''
+          }`}
           style={{
-            transform: `translateX(${sideOffset - current * slideWidth}%)`,
+            transform: `translateX(${sideOffset - trackIndex * slideWidth}%)`,
           }}
         >
-          {banners.map((banner, idx) => (
+          {extendedBanners.map((banner, idx) => (
             <div
-              key={banner.id}
+              key={`${banner.id}-${idx}`}
               className="flex-shrink-0 px-1"
               style={{ width: `${slideWidth}%` }}
             >
@@ -238,16 +322,19 @@ export default function BannerSlider({
               type="button"
               onClick={(e) => {
                 e.stopPropagation();
-                setCurrent(idx);
+                setAnimate(true);
+                setTrackIndex(idx + 1);
               }}
               className={`h-1.5 rounded-full transition-all ${
-                idx === current ? 'w-5 bg-[#1E7E34]' : 'w-1.5 bg-gray-300'
+                idx === activeDot ? 'w-5 bg-[#1E7E34]' : 'w-1.5 bg-gray-300'
               }`}
               aria-label={`Go to slide ${idx + 1}`}
             />
           ))}
         </div>
       )}
+
+      {showWhatsappMarquee && location === 'home' && <WhatsAppMarquee />}
     </div>
   );
 }
