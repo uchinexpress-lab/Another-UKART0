@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Wallet, Search, CheckCircle2, Loader2, Lock } from 'lucide-react';
+import React, { useState, useEffect, useMemo } from 'react';
+import { Wallet, Search, CheckCircle2, Loader2, Lock, Users } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 import { useAuth } from '@/lib/AuthContext';
 import { toast } from '@/components/ui/use-toast';
@@ -14,14 +14,71 @@ export default function AdminWalletCredit() {
   const [pinInput, setPinInput] = useState('');
   const [pinError, setPinError] = useState('');
 
-  // Customer lookup & top-up state
+  // Customer lookup & list state
   const [lookupInput, setLookupInput] = useState('');
+  const [allCustomers, setAllCustomers] = useState([]);
+  const [loadingCustomers, setLoadingCustomers] = useState(false);
   const [targetCustomer, setTargetCustomer] = useState(null);
   const [searching, setSearching] = useState(false);
+
+  // Top-up state
   const [amountToAdd, setAmountToAdd] = useState('');
   const [note, setNote] = useState('Early buyer package test & photo proof');
   const [submitting, setSubmitting] = useState(false);
   const [lastCreditSummary, setLastCreditSummary] = useState(null);
+
+  useEffect(() => {
+    if (!unlocked) return;
+    let active = true;
+
+    const fetchCustomers = async () => {
+      setLoadingCustomers(true);
+      try {
+        const supabase = base44.auth._supabase;
+        const { data, error } = await supabase
+          .from('users')
+          .select('*')
+          .order('created_at', { ascending: false })
+          .limit(200);
+
+        if (error) throw error;
+        if (active && Array.isArray(data)) {
+          setAllCustomers(data);
+        }
+      } catch {
+        // Fallback if `created_at` column doesn't exist on `users`
+        try {
+          const { data } = await base44.auth._supabase
+            .from('users')
+            .select('*')
+            .limit(200);
+          if (active && Array.isArray(data)) {
+            setAllCustomers(data);
+          }
+        } catch {
+          // leave empty if table/permissions differ
+        }
+      } finally {
+        if (active) setLoadingCustomers(false);
+      }
+    };
+
+    fetchCustomers();
+    return () => {
+      active = false;
+    };
+  }, [unlocked]);
+
+  const filteredCustomers = useMemo(() => {
+    const q = lookupInput.trim().toLowerCase();
+    if (!q) return allCustomers;
+    return allCustomers.filter((c) => {
+      const name = String(c.full_name || c.name || '').toLowerCase();
+      const email = String(c.email || '').toLowerCase();
+      const id = String(c.id || '').toLowerCase();
+      return name.includes(q) || email.includes(q) || id.includes(q);
+    });
+  }, [allCustomers, lookupInput]);
 
   const handlePinUnlock = (e) => {
     e.preventDefault();
@@ -38,6 +95,18 @@ export default function AdminWalletCredit() {
     e.preventDefault();
     const query = lookupInput.trim();
     if (!query) return;
+
+    // First check already-loaded customers for an instant match
+    const localMatch = allCustomers.find(
+      (c) =>
+        String(c.email || '').toLowerCase() === query.toLowerCase() ||
+        String(c.id || '').toLowerCase() === query.toLowerCase()
+    );
+    if (localMatch) {
+      setTargetCustomer(localMatch);
+      setLastCreditSummary(null);
+      return;
+    }
 
     setSearching(true);
     setTargetCustomer(null);
@@ -75,6 +144,11 @@ export default function AdminWalletCredit() {
     }
   };
 
+  const handleSelectCustomer = (customer) => {
+    setTargetCustomer(customer);
+    setLastCreditSummary(null);
+  };
+
   const handleAddFunds = async (e) => {
     e.preventDefault();
     if (!targetCustomer?.id) return;
@@ -104,7 +178,10 @@ export default function AdminWalletCredit() {
 
       if (updateError) throw updateError;
 
-      // Optional audit log if `wallet_transactions` table exists
+      setAllCustomers((prev) =>
+        prev.map((item) => (item.id === updatedUser.id ? updatedUser : item))
+      );
+
       try {
         await supabase.from('wallet_transactions').insert([
           {
@@ -188,7 +265,7 @@ export default function AdminWalletCredit() {
 
   return (
     <div className="min-h-screen bg-[#F5F6F8] p-4 sm:p-6">
-      <div className="max-w-lg mx-auto space-y-4">
+      <div className="max-w-2xl mx-auto space-y-4">
         <div className="flex items-center justify-between bg-white rounded-2xl p-4 shadow-[0_2px_12px_rgba(15,61,36,0.03)]">
           <div className="space-y-1">
             <div className="flex items-center gap-2 text-[#1B7A43]">
@@ -201,7 +278,7 @@ export default function AdminWalletCredit() {
               Fund Tester / Friend Accounts
             </h1>
             <p className="text-xs text-gray-500">
-              Add funds so friends can place real package orders, receive delivery, and post photo reviews.
+              Select or search any customer account to credit their wallet.
             </p>
           </div>
           <button
@@ -213,37 +290,89 @@ export default function AdminWalletCredit() {
           </button>
         </div>
 
-        {/* Step 1: Find Friend Account */}
-        <form
-          onSubmit={handleFindCustomer}
-          className="bg-white rounded-2xl p-4 shadow-[0_2px_12px_rgba(15,61,36,0.03)] space-y-3"
-        >
-          <label className="block text-[11px] font-extrabold uppercase tracking-wider text-gray-500">
-            1. Find Account by Email or User ID
-          </label>
-          <div className="flex gap-2">
-            <input
-              type="text"
-              value={lookupInput}
-              onChange={(e) => setLookupInput(e.target.value)}
-              placeholder="friend@example.com or user ID"
-              className="flex-1 rounded-xl bg-[#F4F7F5] border border-gray-200 px-3 py-2 text-xs font-medium text-gray-900 focus:border-[#1B7A43] focus:outline-none"
-              required
-            />
-            <button
-              type="submit"
-              disabled={searching}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#1B7A43] px-3.5 py-2 text-xs font-bold text-white disabled:opacity-60"
-            >
-              {searching ? (
-                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+        {/* Step 1: Search or Pick from All Customers */}
+        <div className="bg-white rounded-2xl p-4 shadow-[0_2px_12px_rgba(15,61,36,0.03)] space-y-3">
+          <form onSubmit={handleFindCustomer} className="space-y-2">
+            <label className="block text-[11px] font-extrabold uppercase tracking-wider text-gray-500">
+              1. Search or Select a Customer
+            </label>
+            <div className="flex gap-2">
+              <input
+                type="text"
+                value={lookupInput}
+                onChange={(e) => setLookupInput(e.target.value)}
+                placeholder="Filter list or search exact email / user ID..."
+                className="flex-1 rounded-xl bg-[#F4F7F5] border border-gray-200 px-3 py-2 text-xs font-medium text-gray-900 focus:border-[#1B7A43] focus:outline-none"
+              />
+              <button
+                type="submit"
+                disabled={searching}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#1B7A43] px-3.5 py-2 text-xs font-bold text-white disabled:opacity-60"
+              >
+                {searching ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <Search className="w-3.5 h-3.5" />
+                )}
+                Find
+              </button>
+            </div>
+          </form>
+
+          {/* All Customers List */}
+          <div className="pt-1">
+            <div className="flex items-center justify-between text-[11px] font-bold text-gray-500 mb-2">
+              <span className="inline-flex items-center gap-1">
+                <Users className="w-3.5 h-3.5 text-[#1B7A43]" />
+                All Customers ({filteredCustomers.length})
+              </span>
+              {loadingCustomers && <span>Loading...</span>}
+            </div>
+
+            <div className="max-h-56 overflow-y-auto divide-y divide-gray-100 rounded-xl border border-gray-100">
+              {filteredCustomers.length === 0 ? (
+                <p className="p-3 text-xs text-gray-400 text-center">
+                  {loadingCustomers ? 'Loading customers...' : 'No matching customers found.'}
+                </p>
               ) : (
-                <Search className="w-3.5 h-3.5" />
+                filteredCustomers.map((customer) => {
+                  const isSelected = targetCustomer?.id === customer.id;
+                  return (
+                    <div
+                      key={customer.id}
+                      className={`p-2.5 flex items-center justify-between gap-2 text-xs ${
+                        isSelected ? 'bg-[#EBF6EF]/70' : 'bg-white hover:bg-gray-50'
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <p className="font-bold text-gray-900 truncate">
+                          {customer.full_name || customer.name || 'Unnamed User'}
+                        </p>
+                        <p className="text-[11px] text-gray-500 truncate">{customer.email}</p>
+                      </div>
+                      <div className="flex items-center gap-2.5 shrink-0">
+                        <span className="font-extrabold text-[#1B7A43]">
+                          ₦{Number(customer.wallet_balance || 0).toLocaleString()}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => handleSelectCustomer(customer)}
+                          className={`rounded-lg px-2.5 py-1 text-[11px] font-bold ${
+                            isSelected
+                              ? 'bg-[#1B7A43] text-white'
+                              : 'bg-[#F4F7F5] text-gray-800 hover:bg-gray-200'
+                          }`}
+                        >
+                          {isSelected ? 'Selected' : 'Select'}
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })
               )}
-              Find
-            </button>
+            </div>
           </div>
-        </form>
+        </div>
 
         {/* Step 2: Add Wallet Funds */}
         {targetCustomer && (
@@ -254,7 +383,7 @@ export default function AdminWalletCredit() {
             <div className="rounded-xl bg-[#F4F7F5] p-3 flex items-center justify-between">
               <div>
                 <p className="text-xs font-extrabold text-gray-900">
-                  {targetCustomer.full_name || 'Customer'}
+                  {targetCustomer.full_name || targetCustomer.name || 'Customer'}
                 </p>
                 <p className="text-[11px] text-gray-500">{targetCustomer.email}</p>
               </div>
