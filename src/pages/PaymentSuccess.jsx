@@ -28,6 +28,20 @@ const CHANNEL_LABELS = {
   mobile_money: 'Mobile Money',
 };
 
+function isFoodstuffOrderItem(item) {
+  if (!item || item.is_livestock) return false;
+  if (
+    item.package_id ||
+    String(item.id || '').startsWith('package-') ||
+    item.group === 'foodstuff_packages' ||
+    item.category === 'foodstuff_package'
+  ) {
+    return true;
+  }
+  const combined = `${item.name || ''} ${item.package_name || ''} ${item.group || ''} ${item.category || ''}`.toLowerCase();
+  return /\b(package|student package|foodstuff)\b/.test(combined);
+}
+
 function formatDateTime(value) {
   const d = value ? new Date(value) : new Date();
   if (Number.isNaN(d.getTime())) return '—';
@@ -183,6 +197,8 @@ export default function PaymentSuccess() {
     );
   }
 
+  const hasFoodstuffPackage = (order.items || []).some(isFoodstuffOrderItem);
+
   const items = (order.items || []).map((it, i) => ({
     key: `${i}-${it.name}`,
     name: it.name,
@@ -228,7 +244,9 @@ export default function PaymentSuccess() {
         payment={CHANNEL_LABELS[order.payment_channel] || order.payment_method || 'Pay Online'}
         status={ORDER_STATUS_LABELS[order.status] || 'Paid & Processing'}
         delivery={
-          delivery?.estimated_minutes
+          hasFoodstuffPackage
+            ? '1–3 days'
+            : delivery?.estimated_minutes
             ? `Est. ${delivery.estimated_minutes} mins`
             : 'Est. 15–30 mins'
         }
