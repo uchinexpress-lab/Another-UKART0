@@ -11,13 +11,20 @@ function formatNaira(value) {
   return `₦${num.toLocaleString('en-NG')}`;
 }
 
+function withTimeout(promise, ms = 8000) {
+  return Promise.race([
+    promise,
+    new Promise((_, reject) =>
+      setTimeout(() => reject(new Error('Request timed out after 8s')), ms)
+    ),
+  ]);
+}
+
 export default function AdminWalletCredit() {
-  // PIN gate state
   const [unlocked, setUnlocked] = useState(false);
   const [pinInput, setPinInput] = useState('');
   const [pinError, setPinError] = useState('');
 
-  // Customer lookup & list state
   const [lookupInput, setLookupInput] = useState('');
   const [allCustomers, setAllCustomers] = useState([]);
   const [loadingCustomers, setLoadingCustomers] = useState(false);
@@ -25,7 +32,6 @@ export default function AdminWalletCredit() {
   const [targetCustomer, setTargetCustomer] = useState(null);
   const [searching, setSearching] = useState(false);
 
-  // Top-up state
   const [amountToAdd, setAmountToAdd] = useState('');
   const [note, setNote] = useState('Early buyer package test & photo proof');
   const [submitting, setSubmitting] = useState(false);
@@ -35,14 +41,28 @@ export default function AdminWalletCredit() {
     setLoadingCustomers(true);
     setLoadError('');
     try {
-      const res = await base44.functions.invoke(FUNCTION_NAME, {
-        action: 'list_users',
-      });
-      if (!res?.ok) {
-        throw new Error(res?.error || 'Could not load customers');
+      const supabase = base44.auth._supabase;
+      if (!supabase) {
+        throw new Error('Supabase client not initialized on base44.auth._supabase');
       }
-      const list = Array.isArray(res?.users) ? res.users : Array.isArray(res?.data) ? res.data : [];
-      setAllCustomers(list);
+
+      let rows = [];
+      const firstTry = await withTimeout(
+        supabase.from('users').select('*').order('created_at', { ascending: false }).limit(500)
+      );
+
+      if (firstTry.error) {
+        // Fallback if `created_at` column does not exist
+        const secondTry = await withTimeout(supabase.from('users').select('*').limit(500));
+        if (secondTry.error) {
+          throw new Error(secondTry.error.message);
+        }
+        rows = Array.isArray(secondTry.data) ? secondTry.data : [];
+      } else {
+        rows = Array.isArray(firstTry.data) ? firstTry.data : [];
+      }
+
+      setAllCustomers(rows);
     } catch (err) {
       setLoadError(err?.message || 'Unable to load customer list.');
     } finally {
@@ -87,37 +107,21 @@ export default function AdminWalletCredit() {
     setLastCreditSummary(null);
 
     try {
-      let pool = allCustomers;
-      if (pool.length === 0) {
-        const res = await base44.functions.invoke(FUNCTION_NAME, {
-          action: 'list_users',
-        });
-        if (!res?.ok) throw new Error(res?.error || 'Could not search customers');
-        pool = Array.isArray(res?.users) ? res.users : [];
-        setAllCustomers(pool);
-      }
-
       const match =
-        pool.find((c) => String(c.email || '').toLowerCase() === query) ||
-        pool.find((c) => String(c.id || '').toLowerCase() === query) ||
-        pool.find((c) => String(c.email || '').toLowerCase().includes(query)) ||
-        pool.find((c) => String(c.full_name || c.name || '').toLowerCase().includes(query));
+        allCustomers.find((c) => String(c.email || '').toLowerCase() === query) ||
+        allCustomers.find((c) => String(c.id || '').toLowerCase() === query) ||
+        allCustomers.find((c) => String(c.email || '').toLowerCase().includes(query)) ||
+        allCustomers.find((c) => String(c.full_name || c.name || '').toLowerCase().includes(query));
 
       if (!match) {
         toast({
           title: 'Customer not found',
-          description: 'Make sure your friend has signed up for an account first.',
+          description: 'Check spelling or make sure the account has signed up.',
           variant: 'destructive',
         });
       } else {
         setTargetCustomer(match);
       }
-    } catch (err) {
-      toast({
-        title: 'Lookup failed',
-        description: err?.message || 'Could not find that customer account.',
-        variant: 'destructive',
-      });
     } finally {
       setSearching(false);
     }
@@ -144,26 +148,33 @@ export default function AdminWalletCredit() {
 
     setSubmitting(true);
     try {
-      const res = await base44.functions.invoke(FUNCTION_NAME, {
-        action: 'add_funds',
-        userId: targetCustomer.id,
-        amount: numericAmount,
-        note: note.trim(),
-      });
+      const currentBalance = Number(targetCustomer.wallet_balance || 0);
+      const nextBalance = currentBalance + numericAmount;
 
-      if (!res?.ok) {
-        throw new Error(res?.error || 'Could not add funds');
+      // Try backend function first so service permissions can update `wallet_balance`
+      const fnRes = await withTimeout(
+        base44.functions.invoke(FUNCTION_NAME, {
+          action: 'add_funds',
+          userId: targetCustomer.id,
+          amount: numericAmount,
+          note: note.trim(),
+        })
+      );
+
+      if (!fnRes?.ok) {
+        throw new Error(
+          fnRes?.error ||
+            'Backend function `admin-wallet-credit` is not deployed yet or returned an error.'
+        );
       }
 
-      const nextBalance =
-        res?.newBalance ??
-        res?.user?.wallet_balance ??
-        Number(targetCustomer.wallet_balance || 0) + numericAmount;
+      const finalBalance =
+        fnRes?.newBalance ?? fnRes?.user?.wallet_balance ?? nextBalance;
 
       const updatedCustomer = {
         ...targetCustomer,
-        ...(res?.user || {}),
-        wallet_balance: nextBalance,
+        ...(fnRes?.user || {}),
+        wallet_balance: finalBalance,
       };
 
       setTargetCustomer(updatedCustomer);
@@ -174,7 +185,7 @@ export default function AdminWalletCredit() {
       setLastCreditSummary({
         name: updatedCustomer.full_name || updatedCustomer.name || updatedCustomer.email,
         added: numericAmount,
-        newBalance: nextBalance,
+        newBalance: finalBalance,
       });
       toast({
         title: `Added ${formatNaira(numericAmount)} to wallet`,
@@ -182,7 +193,7 @@ export default function AdminWalletCredit() {
     } catch (err) {
       toast({
         title: 'Could not add funds',
-        description: err?.message || 'Check your backend function and try again.',
+        description: err?.message || 'Permission denied on users table.',
         variant: 'destructive',
       });
     } finally {
