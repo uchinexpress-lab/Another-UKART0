@@ -1,26 +1,85 @@
-import React, { useState } from 'react';
-import { Star, Camera, CheckCircle2, X } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { Star, Camera, CheckCircle2, X, MapPin } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 import { useAuth } from '@/lib/AuthContext';
 import { toast } from '@/components/ui/use-toast';
+
+const LAGOS_AREAS = [
+  'Yaba',
+  'Ikorodu',
+  'Lekki',
+  'Ajah',
+  'Sangotedo',
+  'Agungi',
+  'Chevron',
+  'Surulere',
+  'Gbagada',
+  'Ikeja',
+  'Abule-Oja',
+  'Lagos Island',
+  'Lagos Mainland',
+];
+
+export function extractLagosArea(orderOrAddress) {
+  const rawSources =
+    typeof orderOrAddress === 'string'
+      ? [orderOrAddress]
+      : [
+          orderOrAddress?.delivery_area,
+          orderOrAddress?.area,
+          orderOrAddress?.city,
+          orderOrAddress?.lga,
+          orderOrAddress?.delivery_address,
+          orderOrAddress?.address,
+          orderOrAddress?.delivery_zone,
+          orderOrAddress?.zone,
+        ];
+
+  const combined = rawSources
+    .filter((v) => typeof v === 'string' && v.trim())
+    .join(' ')
+    .toLowerCase();
+
+  if (!combined) return '';
+
+  for (const area of LAGOS_AREAS) {
+    const pattern = new RegExp(`\\b${area.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i');
+    if (pattern.test(combined)) {
+      return area;
+    }
+  }
+
+  if (combined.includes('island')) return 'Lagos Island';
+  if (combined.includes('mainland')) return 'Lagos Mainland';
+  return '';
+}
 
 export default function VerifiedPackageReviewForm({
   packageType = 'grocery_package',
   packageId,
   packageName,
   eligibleOrderId,
+  eligibleOrder = null,
   variantLabel = '',
   onSuccess,
 }) {
   const { user, isAuthenticated, navigateToLogin } = useAuth();
   const [rating, setRating] = useState(5);
   const [hoverRating, setHoverRating] = useState(0);
+  const [area, setArea] = useState('');
   const [comment, setComment] = useState('');
   const [photoFile, setPhotoFile] = useState(null);
   const [photoPreview, setPhotoPreview] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [submitted, setSubmitted] = useState(false);
+
+  useEffect(() => {
+    const detected = extractLagosArea(eligibleOrder);
+    if (detected) {
+      setArea(detected);
+    }
+  }, [eligibleOrder]);
 
   if (!isAuthenticated) {
     return (
@@ -123,6 +182,7 @@ export default function VerifiedPackageReviewForm({
         order_id: eligibleOrderId,
         user_id: user.id,
         reviewer_name: reviewerName,
+        reviewer_area: area || null,
         rating,
         comment: trimmedComment,
         photo_urls: uploadedUrls,
@@ -164,27 +224,47 @@ export default function VerifiedPackageReviewForm({
           </span>
         </div>
 
-        <div className="flex items-center gap-1">
-          {[1, 2, 3, 4, 5].map((starValue) => {
-            const active = starValue <= (hoverRating || rating);
-            return (
-              <button
-                key={starValue}
-                type="button"
-                onClick={() => setRating(starValue)}
-                onMouseEnter={() => setHoverRating(starValue)}
-                onMouseLeave={() => setHoverRating(0)}
-                aria-label={`Rate ${starValue} stars`}
-                className="p-0.5"
-              >
-                <Star
-                  className={`w-5 h-5 ${
-                    active ? 'fill-gray-900 text-gray-900' : 'text-gray-300'
-                  }`}
-                />
-              </button>
-            );
-          })}
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <div className="flex items-center gap-1">
+            {[1, 2, 3, 4, 5].map((starValue) => {
+              const active = starValue <= (hoverRating || rating);
+              return (
+                <button
+                  key={starValue}
+                  type="button"
+                  onClick={() => setRating(starValue)}
+                  onMouseEnter={() => setHoverRating(starValue)}
+                  onMouseLeave={() => setHoverRating(0)}
+                  aria-label={`Rate ${starValue} stars`}
+                  className="p-0.5"
+                >
+                  <Star
+                    className={`w-5 h-5 ${
+                      active ? 'fill-gray-900 text-gray-900' : 'text-gray-300'
+                    }`}
+                  />
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Area-only selector (never full street address) */}
+          <label className="inline-flex items-center gap-1.5 rounded-xl bg-[#F4F7F5] px-2.5 py-1.5 text-[11px] font-semibold text-gray-700">
+            <MapPin className="w-3.5 h-3.5 text-[#1B7A43] shrink-0" />
+            <select
+              value={area}
+              onChange={(e) => setArea(e.target.value)}
+              aria-label="Delivery area"
+              className="bg-transparent text-[11px] font-bold text-gray-800 focus:outline-none"
+            >
+              <option value="">Area (optional)</option>
+              {LAGOS_AREAS.map((a) => (
+                <option key={a} value={a}>
+                  {a}
+                </option>
+              ))}
+            </select>
+          </label>
         </div>
 
         <textarea
