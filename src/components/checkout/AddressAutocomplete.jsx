@@ -1,6 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import { MapPin, Loader2, Check } from 'lucide-react';
 
+function preserveLeadingNumber(typedValue, pickedAddress) {
+  const cleanPicked = String(pickedAddress || '').trim();
+  const match = String(typedValue || '').match(/^\s*(\d+[a-zA-Z0-9/-]*)\s+/);
+  if (!match) return cleanPicked;
+
+  const leadingNum = match[1];
+  const startsWithSameNumber = new RegExp(`^${leadingNum}\\b`, 'i').test(cleanPicked);
+  return startsWithSameNumber ? cleanPicked : `${leadingNum} ${cleanPicked}`;
+}
+
 export default function AddressAutocomplete({
   value,
   onChange,
@@ -143,16 +153,18 @@ export default function AddressAutocomplete({
     clearTimeout(blurTimer.current);
     controller.current?.abort();
 
+    const finalAddress = preserveLeadingNumber(value, suggestion.address);
+
     justPicked.current = true;
     setSearching(false);
     setOpen(false);
     setSuggestions([]);
     setVerified(true);
 
-    onChange(suggestion.address);
+    onChange(finalAddress);
 
     onResolved?.({
-      address: suggestion.address,
+      address: finalAddress,
       lat: suggestion.lat,
       lng: suggestion.lng
     });
