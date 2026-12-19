@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { base44 } from '@/api/base44Client';
 import { logStaffAction } from '@/lib/staffAudit';
@@ -8,17 +8,31 @@ import AssignRiderSheet from '@/components/admin/AssignRiderSheet';
 import { notifyOrderStatusChanged, buildWhatsAppUrl, buildSmsUrl } from '@/lib/notifications';
 import {
   Search, ChevronDown, ChevronUp, Bike, RefreshCw, Loader2,
-  Mail, Phone, MapPin, PackageCheck,
+  Mail, Phone, MapPin, PackageCheck, Utensils, ShoppingBag, Boxes, Truck,
 } from 'lucide-react';
 import SheetSelect from '@/components/SheetSelect';
 
-const STATUSES = [
+const ALL_STATUSES = [
   { value: 'new', label: 'Order Placed' },
   { value: 'processing', label: 'Being Prepared' },
   { value: 'ready', label: 'Ready for Delivery' },
-  { value: 'on_the_way', label: 'Out for Delivery' },
+  { value: 'on_the_way', label: 'Delivering' },
   { value: 'delivered', label: 'Delivered' },
   { value: 'cancelled', label: 'Cancelled' },
+];
+
+const STOCKUP_PACKAGE_STATUSES = [
+  { value: 'on_the_way', label: 'Delivering' },
+  { value: 'delivered', label: 'Delivered' },
+  { value: 'cancelled', label: 'Cancelled' },
+];
+
+const ORDER_TYPE_OPTIONS = [
+  { value: 'all', label: 'All Order Types' },
+  { value: 'normal', label: 'Normal Orders' },
+  { value: 'meal_kit', label: 'Meal Kits' },
+  { value: 'package', label: 'Foodstuff Packages' },
+  { value: 'stock_up', label: 'Stock-Up Orders' },
 ];
 
 function isStockUpOrder(order) {
@@ -33,6 +47,99 @@ function isStockUpOrder(order) {
   );
 }
 
+function cleanPackageTitle(rawName = '') {
+  return String(rawName)
+    .replace(/\s*\(Stock-Up[^)]*\)\s*/gi, '')
+    .trim();
+}
+
+function getOrderClassification(order) {
+  const items = Array.isArray(order?.items) ? order.items : [];
+  const stockUp = isStockUpOrder(order);
+
+  const hasMealKit = items.some((it) => {
+    const meta = `${it?.type || ''} ${it?.category || ''} ${it?.name || ''} ${it?.unit || ''}`.toLowerCase();
+    return Boolean(it?.meal_kit_id || it?.mealKitId || meta.includes('meal kit') || meta.includes('mealkit'));
+  });
+
+  const packageNames = [];
+  let hasPackage = false;
+
+  for (const it of items) {
+    const meta = `${it?.type || ''} ${it?.category || ''} ${it?.name || ''} ${it?.unit || ''}`.toLowerCase();
+    const isPkg = Boolean(
+      it?.package_id ||
+        it?.packageId ||
+        it?.type === 'package' ||
+        it?.category === 'package' ||
+        meta.includes('package')
+    );
+    if (isPkg) {
+      hasPackage = true;
+      const cleaned = cleanPackageTitle(it?.name || '');
+      if (cleaned && !packageNames.includes(cleaned)) {
+        packageNames.push(cleaned);
+      }
+    }
+  }
+
+  return {
+    stockUp,
+    hasMealKit,
+    hasPackage,
+    isStockUpOrPackage: stockUp || hasPackage,
+    packageNames,
+  };
+}
+
+async function sendStatusEmailAutomatically(order, newStatus, isStockUpOrPackage) {
+  if (!order?.id) return;
+
+  const isDeliveringStockUp = newStatus === 'on_the_way' && isStockUpOrPackage;
+  const payload = isDeliveringStockUp
+    ? {
+        type: 'stock_up_ready_for_delivery',
+        event: 'stock_up_ready_for_delivery',
+        orderId: order.id,
+        orderNumber: order.order_number,
+        customerEmail: order.customer_email,
+        customerName: order.customer_name,
+        status: newStatus,
+        deliveryWindow: '1–3 days',
+        message:
+          'Your Stock-Up / Foodstuff Package order is now being delivered within 1–3 days.',
+      }
+    : {
+        type: 'order_status_changed',
+        event: 'order_status_changed',
+        orderId: order.id,
+        orderNumber: order.order_number,
+        customerEmail: order.customer_email,
+        customerName: order.customer_name,
+        status: newStatus,
+        ...(isStockUpOrPackage ? { deliveryWindow: '1–3 days' } : {}),
+      };
+
+  try {
+    await notifyOrderStatusChanged(order.id, newStatus);
+  } catch {}
+
+  try {
+    if (typeof base44.functions?.invoke === 'function') {
+      await base44.functions.invoke('orderNotifications', payload);
+      return;
+    }
+  } catch {}
+
+  try {
+    await base44.auth._supabase.functions.invoke('orderNotifications', {
+      body: payload,
+    });
+  } catch (err) {
+    console.error('Order status email notification failed:', err);
+  }
+}
+
 export default function StaffOrders() {
   const [params] = useSearchParams();
   const { user } = useAuth();
@@ -41,6 +148,8 @@ export default function StaffOrders() {
   const [search, setSearch] = useState(params.get('search') || '');
   const [statusFilter, setStatusFilter] = useState('all');
   const [paymentFilter, setPaymentFilter] = useState('all');
+  const [typeFilter, setTypeFilter] = useState('all');
+  const [specificPackage, setSpecificPackage] = useState('all');
   const [expandedId, setExpandedId] = useState(null);
   const [updatingId, setUpdatingId] = useState(null);
   const [assignOrder, setAssignOrder] = useState(null);
@@ -55,7 +164,6 @@ export default function StaffOrders() {
     setLoading(true);
     try {
       const res = await base44.entities.Order.filter({}, { sort: '-created_date', limit: 100 });
-      // Fulfillment gate: verify payment via Payment entity OR explicit Paid status on the order.
       const paidRes = await base44.entities.Payment.filter(
         { status: 'paid' },
         { limit: 200, fields: ['order_id'] }
@@ -74,15 +182,35 @@ export default function StaffOrders() {
     }
   };
 
-  const handleStatusChange = async (orderId, orderNumber, newStatus) => {
-    setUpdatingId(orderId);
+  const handleStatusChange = async (order, newStatus, isStockUpOrPackage = false) => {
+    if (!order?.id) return;
+    setUpdatingId(order.id);
     try {
-      await notifyOrderStatusChanged(orderId, newStatus);
+      const updates = { status: newStatus };
+      if (isStockUpOrPackage && newStatus === 'on_the_way') {
+        updates.estimated_delivery_window = '1–3 days';
+      }
+      await base44.entities.Order.update(order.id, updates);
+      await sendStatusEmailAutomatically(order, newStatus, isStockUpOrPackage);
       await logStaffAction('order_status_changed', {
-        entity_type: 'Order', record_id: orderId, record_name: orderNumber,
+        entity_type: 'Order',
+        record_id: order.id,
+        record_name: order.order_number,
         new_value: newStatus,
       });
-      setOrders((prev) => prev.map((o) => (o.id === orderId ? { ...o, status: newStatus } : o)));
+      setOrders((prev) =>
+        prev.map((o) =>
+          o.id === order.id
+            ? {
+                ...o,
+                status: newStatus,
+                ...(updates.estimated_delivery_window
+                  ? { estimated_delivery_window: updates.estimated_delivery_window }
+                  : {}),
+              }
+            : o
+        )
+      );
     } catch (e) {
       const reason =
         e?.response?.data?.error || e?.data?.error || e?.message || 'Please try again.';
@@ -92,14 +220,43 @@ export default function StaffOrders() {
     }
   };
 
+  const packageOptions = useMemo(() => {
+    const names = new Set();
+    for (const o of orders) {
+      const cls = getOrderClassification(o);
+      cls.packageNames.forEach((n) => names.add(n));
+    }
+    return [
+      { value: 'all', label: 'All Packages' },
+      ...Array.from(names)
+        .sort((a, b) => a.localeCompare(b))
+        .map((name) => ({ value: name, label: name })),
+    ];
+  }, [orders]);
+
   const filtered = orders.filter((o) => {
     if (o.status === 'awaiting_payment') return false;
     if (statusFilter !== 'all' && o.status !== statusFilter) return false;
     if (paymentFilter !== 'all' && o.payment_status !== paymentFilter) return false;
+
+    const cls = getOrderClassification(o);
+
+    if (typeFilter === 'meal_kit' && !cls.hasMealKit) return false;
+    if (typeFilter === 'package' && !cls.hasPackage) return false;
+    if (typeFilter === 'stock_up' && !cls.stockUp) return false;
+    if (typeFilter === 'normal' && (cls.hasMealKit || cls.hasPackage || cls.stockUp)) {
+      return false;
+    }
+
+    if (specificPackage !== 'all' && !cls.packageNames.includes(specificPackage)) {
+      return false;
+    }
+
     if (search.trim()) {
       const q = search.toLowerCase();
+      const itemText = (o.items || []).map((i) => i?.name || '').join(' ');
       const hay =
-        `${o.customer_name || ''} ${o.customer_email || ''} ${o.order_number || ''} ${o.customer_phone || ''} ${o.alternate_phone || ''} ${o.stock_up_plan_id || ''}`.toLowerCase();
+        `${o.customer_name || ''} ${o.customer_email || ''} ${o.order_number || ''} ${o.customer_phone || ''} ${o.alternate_phone || ''} ${o.stock_up_plan_id || ''} ${itemText}`.toLowerCase();
       if (!hay.includes(q)) return false;
     }
     return true;
@@ -123,17 +280,40 @@ export default function StaffOrders() {
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search by customer name, phone, email, or order #"
+            placeholder="Search by customer, phone, email, order #, or item"
             className="w-full pl-9 pr-3 h-9 text-sm rounded-lg border border-gray-200 outline-none focus:border-[#2E7D32]"
           />
         </div>
+
+        <SheetSelect
+          value={typeFilter}
+          onChange={(val) => {
+            setTypeFilter(val);
+            if (val !== 'package') setSpecificPackage('all');
+          }}
+          title="Order type"
+          triggerClassName="h-9 flex items-center justify-between text-sm rounded-lg border border-gray-200 px-3 bg-white"
+          options={ORDER_TYPE_OPTIONS}
+        />
+
+        {(typeFilter === 'package' || specificPackage !== 'all') && (
+          <SheetSelect
+            value={specificPackage}
+            onChange={setSpecificPackage}
+            title="Specific package"
+            triggerClassName="h-9 flex items-center justify-between text-sm rounded-lg border border-gray-200 px-3 bg-white"
+            options={packageOptions}
+          />
+        )}
+
         <SheetSelect
           value={statusFilter}
           onChange={setStatusFilter}
           title="Order status"
           triggerClassName="h-9 flex items-center justify-between text-sm rounded-lg border border-gray-200 px-3 bg-white"
-          options={[{ value: 'all', label: 'All Statuses' }, ...STATUSES]}
+          options={[{ value: 'all', label: 'All Statuses' }, ...ALL_STATUSES]}
         />
+
         <SheetSelect
           value={paymentFilter}
           onChange={setPaymentFilter}
@@ -172,16 +352,35 @@ export default function StaffOrders() {
               </thead>
               <tbody className="divide-y divide-gray-100">
                 {filtered.map((o) => {
-                  const stockUp = isStockUpOrder(o);
+                  const cls = getOrderClassification(o);
+                  const availableStatuses = cls.isStockUpOrPackage
+                    ? STOCKUP_PACKAGE_STATUSES
+                    : ALL_STATUSES;
+
                   return (
                     <React.Fragment key={o.id}>
                       <tr className="hover:bg-gray-50">
                         <td className="px-4 py-3 font-medium text-gray-900">
                           <div className="flex flex-wrap items-center gap-1.5">
                             <span>{o.order_number}</span>
-                            {stockUp && (
+                            {cls.hasMealKit && (
+                              <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-orange-100 text-orange-800">
+                                <Utensils className="w-3 h-3" /> Meal Kit
+                              </span>
+                            )}
+                            {cls.hasPackage && (
+                              <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-100 text-purple-800">
+                                <Boxes className="w-3 h-3" /> {cls.packageNames[0] || 'Package'}
+                              </span>
+                            )}
+                            {cls.stockUp && (
                               <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
                                 <PackageCheck className="w-3 h-3" /> Stock-Up · 1–3 days
+                              </span>
+                            )}
+                            {!cls.hasMealKit && !cls.hasPackage && !cls.stockUp && (
+                              <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-gray-100 text-gray-700">
+                                <ShoppingBag className="w-3 h-3" /> Normal Order
                               </span>
                             )}
                           </div>
@@ -204,7 +403,7 @@ export default function StaffOrders() {
                         </td>
                         <td className="px-4 py-3">
                           <span className="text-xs font-medium text-gray-700">
-                            {STATUSES.find((s) => s.value === o.status)?.label || o.status}
+                            {ALL_STATUSES.find((s) => s.value === o.status)?.label || o.status}
                           </span>
                         </td>
                         <td className="px-4 py-3 text-xs text-gray-500">
@@ -256,9 +455,9 @@ export default function StaffOrders() {
                                 <p className="flex items-start gap-1.5 text-gray-600">
                                   <MapPin className="w-3 h-3 mt-0.5" /> {o.customer_address}
                                 </p>
-                                {stockUp && (
+                                {cls.isStockUpOrPackage && (
                                   <p className="text-emerald-800 font-medium text-[11px]">
-                                    Stock-Up Delivery Window: {o.estimated_delivery_window || '1–3 days'}
+                                    Delivery Window: {o.estimated_delivery_window || '1–3 days'}
                                     {o.stock_up_plan_id ? ` · Plan #${o.stock_up_plan_id}` : ''}
                                   </p>
                                 )}
@@ -301,20 +500,25 @@ export default function StaffOrders() {
                                 {canManage && (
                                   <div>
                                     <p className="text-xs font-semibold text-gray-700 mb-1.5">
-                                      Update Status
+                                      Update Status (Email Sent Automatically)
                                     </p>
                                     <div className="flex flex-wrap gap-1">
-                                      {STATUSES.filter((s) => s.value !== 'awaiting_payment').map((s) => (
+                                      {availableStatuses.map((s) => (
                                         <button
                                           key={s.value}
-                                          onClick={() => handleStatusChange(o.id, o.order_number, s.value)}
+                                          onClick={() =>
+                                            handleStatusChange(o, s.value, cls.isStockUpOrPackage)
+                                          }
                                           disabled={updatingId === o.id || o.status === s.value}
-                                          className={`text-[10px] font-medium px-2 py-1 rounded border ${
+                                          className={`inline-flex items-center gap-1 text-[10px] font-medium px-2.5 py-1 rounded border ${
                                             o.status === s.value
                                               ? 'bg-[#2E7D32] text-white border-[#2E7D32]'
                                               : 'bg-white text-gray-700 border-gray-200 hover:border-[#2E7D32]'
                                           } ${updatingId === o.id ? 'opacity-50' : ''}`}
                                         >
+                                          {s.value === 'on_the_way' && (
+                                            <Truck className="w-3 h-3" />
+                                          )}
                                           {s.label}
                                         </button>
                                       ))}
