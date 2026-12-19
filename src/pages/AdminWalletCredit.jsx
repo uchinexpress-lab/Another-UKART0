@@ -6,6 +6,24 @@ import { toast } from '@/components/ui/use-toast';
 const ACCESS_PIN = '1845';
 const FUNCTION_NAME = 'admin-wallet-credit';
 
+function getCustomerEmail(customer) {
+  return (
+    customer?.email ||
+    customer?.user_email ||
+    customer?.contact_email ||
+    'No email on record'
+  );
+}
+
+function getCustomerName(customer) {
+  return (
+    customer?.full_name ||
+    customer?.name ||
+    customer?.display_name ||
+    'Unnamed User'
+  );
+}
+
 function formatNaira(value) {
   const num = Number(value || 0);
   return `₦${num.toLocaleString('en-NG')}`;
@@ -52,7 +70,6 @@ export default function AdminWalletCredit() {
       );
 
       if (firstTry.error) {
-        // Fallback if `created_at` column does not exist
         const secondTry = await withTimeout(supabase.from('users').select('*').limit(500));
         if (secondTry.error) {
           throw new Error(secondTry.error.message);
@@ -80,8 +97,8 @@ export default function AdminWalletCredit() {
     const q = lookupInput.trim().toLowerCase();
     if (!q) return allCustomers;
     return allCustomers.filter((c) => {
-      const name = String(c.full_name || c.name || '').toLowerCase();
-      const email = String(c.email || '').toLowerCase();
+      const name = getCustomerName(c).toLowerCase();
+      const email = getCustomerEmail(c).toLowerCase();
       const id = String(c.id || '').toLowerCase();
       return name.includes(q) || email.includes(q) || id.includes(q);
     });
@@ -108,10 +125,10 @@ export default function AdminWalletCredit() {
 
     try {
       const match =
-        allCustomers.find((c) => String(c.email || '').toLowerCase() === query) ||
+        allCustomers.find((c) => getCustomerEmail(c).toLowerCase() === query) ||
         allCustomers.find((c) => String(c.id || '').toLowerCase() === query) ||
-        allCustomers.find((c) => String(c.email || '').toLowerCase().includes(query)) ||
-        allCustomers.find((c) => String(c.full_name || c.name || '').toLowerCase().includes(query));
+        allCustomers.find((c) => getCustomerEmail(c).toLowerCase().includes(query)) ||
+        allCustomers.find((c) => getCustomerName(c).toLowerCase().includes(query));
 
       if (!match) {
         toast({
@@ -151,7 +168,6 @@ export default function AdminWalletCredit() {
       const currentBalance = Number(targetCustomer.wallet_balance || 0);
       const nextBalance = currentBalance + numericAmount;
 
-      // Try backend function first so service permissions can update `wallet_balance`
       const fnRes = await withTimeout(
         base44.functions.invoke(FUNCTION_NAME, {
           action: 'add_funds',
@@ -164,7 +180,7 @@ export default function AdminWalletCredit() {
       if (!fnRes?.ok) {
         throw new Error(
           fnRes?.error ||
-            'Backend function `admin-wallet-credit` is not deployed yet or returned an error.'
+            'Backend function `admin-wallet-credit` is not deployed yet.'
         );
       }
 
@@ -183,7 +199,8 @@ export default function AdminWalletCredit() {
       );
       setAmountToAdd('');
       setLastCreditSummary({
-        name: updatedCustomer.full_name || updatedCustomer.name || updatedCustomer.email,
+        name: getCustomerName(updatedCustomer),
+        email: getCustomerEmail(updatedCustomer),
         added: numericAmount,
         newBalance: finalBalance,
       });
@@ -193,7 +210,9 @@ export default function AdminWalletCredit() {
     } catch (err) {
       toast({
         title: 'Could not add funds',
-        description: err?.message || 'Permission denied on users table.',
+        description:
+          err?.message ||
+          'Backend function missing or timed out. Create `admin-wallet-credit` on your backend.',
         variant: 'destructive',
       });
     } finally {
@@ -331,6 +350,7 @@ export default function AdminWalletCredit() {
               ) : (
                 filteredCustomers.map((customer) => {
                   const isSelected = targetCustomer?.id === customer.id;
+                  const emailText = getCustomerEmail(customer);
                   return (
                     <div
                       key={customer.id}
@@ -340,10 +360,10 @@ export default function AdminWalletCredit() {
                     >
                       <div className="min-w-0">
                         <p className="font-bold text-gray-900 truncate">
-                          {customer.full_name || customer.name || 'Unnamed User'}
+                          {getCustomerName(customer)}
                         </p>
-                        <p className="text-[11px] text-gray-500 truncate">
-                          {customer.email || customer.id}
+                        <p className="text-[11px] font-medium text-gray-600 truncate">
+                          {emailText}
                         </p>
                       </div>
                       <div className="flex items-center gap-2.5 shrink-0">
@@ -376,16 +396,16 @@ export default function AdminWalletCredit() {
             onSubmit={handleAddFunds}
             className="bg-white rounded-2xl p-4 shadow-[0_2px_12px_rgba(15,61,36,0.03)] space-y-3"
           >
-            <div className="rounded-xl bg-[#F4F7F5] p-3 flex items-center justify-between">
-              <div>
-                <p className="text-xs font-extrabold text-gray-900">
-                  {targetCustomer.full_name || targetCustomer.name || 'Customer'}
+            <div className="rounded-xl bg-[#F4F7F5] p-3 flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <p className="text-xs font-extrabold text-gray-900 truncate">
+                  {getCustomerName(targetCustomer)}
                 </p>
-                <p className="text-[11px] text-gray-500">
-                  {targetCustomer.email || targetCustomer.id}
+                <p className="text-[11px] font-medium text-gray-600 truncate">
+                  {getCustomerEmail(targetCustomer)}
                 </p>
               </div>
-              <div className="text-right">
+              <div className="text-right shrink-0">
                 <p className="text-[10px] font-bold uppercase text-gray-400">
                   Current Wallet
                 </p>
@@ -444,7 +464,7 @@ export default function AdminWalletCredit() {
             <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
             <div>
               <p className="font-bold">
-                Added {formatNaira(lastCreditSummary.added)} to {lastCreditSummary.name}
+                Added {formatNaira(lastCreditSummary.added)} to {lastCreditSummary.name} ({lastCreditSummary.email})
               </p>
               <p className="mt-0.5">
                 New wallet balance: {formatNaira(lastCreditSummary.newBalance)}
