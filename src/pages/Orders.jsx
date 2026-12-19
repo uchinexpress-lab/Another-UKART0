@@ -24,6 +24,47 @@ const TABS = [
   { key: 'cancelled', label: 'Cancelled' },
 ];
 
+function isStockUpOrder(order) {
+  if (!order) return false;
+  return Boolean(
+    order.is_stock_up ||
+      order.order_type === 'stock_up' ||
+      order.plan_type === 'stock_up' ||
+      order.stock_up_plan_id ||
+      order.stockup_plan_id
+  );
+}
+
+async function sendStockUpReadyEmail(order) {
+  if (!order?.id) return;
+  const payload = {
+    type: 'stock_up_ready_for_delivery',
+    event: 'stock_up_ready_for_delivery',
+    orderId: order.id,
+    orderNumber: order.order_number,
+    customerEmail: order.customer_email,
+    customerName: order.customer_name,
+    deliveryWindow: '1–3 days',
+    message:
+      'Your Stock-Up order is ready for delivery and will be delivered within 1–3 days.',
+  };
+
+  try {
+    if (typeof base44.functions?.invoke === 'function') {
+      await base44.functions.invoke('orderNotifications', payload);
+      return;
+    }
+  } catch {}
+
+  try {
+    await base44.auth._supabase.functions.invoke('orderNotifications', {
+      body: payload,
+    });
+  } catch (err) {
+    console.error('Stock-up email notification failed:', err);
+  }
+}
+
 function formatDate(d) {
   if (!d) return '';
   try {
@@ -68,7 +109,9 @@ export default function Orders() {
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState('active');
   const [payingId, setPayingId] = useState(null);
+  const [deliveringId, setDeliveringId] = useState(null);
   const [userId, setUserId] = useState(null);
+  const [isAdmin, setIsAdmin] = useState(false);
   const [pushSubscribed, setPushSubscribed] = useState(true);
   const { addItems } = useCart();
   const navigate = useNavigate();
@@ -106,6 +149,7 @@ export default function Orders() {
       }
     });
   };
+
   const payNow = async (e, order) => {
     e.preventDefault();
     e.stopPropagation();
@@ -155,6 +199,38 @@ export default function Orders() {
     setPayingId(null);
   };
 
+  const handleDeliverOrder = async (e, order) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!order?.id) return;
+    setDeliveringId(order.id);
+    try {
+      await base44.entities.Order.update(order.id, {
+        status: 'ready',
+        estimated_delivery_window: '1–3 days',
+      });
+      await sendStockUpReadyEmail(order);
+      setOrders((prev) =>
+        prev.map((item) =>
+          item.id === order.id
+            ? { ...item, status: 'ready', estimated_delivery_window: '1–3 days' }
+            : item
+        )
+      );
+      toast({
+        title: 'Stock-Up ready for delivery',
+        description: 'Customer notified that their order will be delivered in 1–3 days.',
+      });
+    } catch (err) {
+      toast({
+        title: 'Could not mark ready for delivery',
+        description: err?.message || 'Please try again.',
+      });
+    } finally {
+      setDeliveringId(null);
+    }
+  };
+
   const reorder = (e, order) => {
     e.preventDefault();
     e.stopPropagation();
@@ -177,6 +253,10 @@ export default function Orders() {
   const loadOrders = async () => {
     try {
       const me = await base44.auth.me();
+      const adminRole =
+        me?.role === 'admin' || me?.user_role === 'admin' || Boolean(me?.is_admin);
+      setIsAdmin(adminRole);
+
       if (me?.id) {
         setUserId(me.email || me.id);
         window.OneSignalDeferred = window.OneSignalDeferred || [];
@@ -264,6 +344,7 @@ export default function Orders() {
           <div className="space-y-3">
             {filtered.map((o) => {
               const isActive = ACTIVE.includes(o.status);
+              const stockUp = isStockUpOrder(o);
               const stepIdx = ACTIVE_STEP_INDEX[o.status] ?? -1;
               const progressPct = stepIdx >= 0 ? ((stepIdx + 1) / 5) * 100 : 100;
               return (
@@ -278,6 +359,7 @@ export default function Orders() {
                         <p className="uk-list-sub">
                           {formatDate(o.created_date)} · {(o.items?.length || 0)} item
                           {(o.items?.length || 0) === 1 ? '' : 's'}
+                          {stockUp ? ' · Stock-Up (1–3 days)' : ''}
                         </p>
                       </div>
                       <StatusBadge status={o.status} />
@@ -328,6 +410,23 @@ export default function Orders() {
                       </div>
                     )}
                   </Link>
+                  {isAdmin && isActive && (
+                    <button
+                      onClick={(e) => handleDeliverOrder(e, o)}
+                      disabled={deliveringId === o.id}
+                      className="w-full mt-2.5 h-9 rounded-lg border border-retail bg-secondary text-retail text-[12px] font-bold flex items-center justify-center gap-1.5 disabled:opacity-50"
+                    >
+                      {deliveringId === o.id ? (
+                        <>
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" /> Sending 1–3 Day Notice…
+                        </>
+                      ) : (
+                        <>
+                          <Truck className="w-3.5 h-3.5" /> Deliver (1–3 Days Email)
+                        </>
+                      )}
+                    </button>
+                  )}
                   {o.payment_status !== 'Paid' && (
                     <button
                       onClick={(e) => payNow(e, o)}
